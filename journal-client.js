@@ -141,10 +141,11 @@ function journalLogHTML(dateKey){
     var info=journalSessionInfo(s);
     var time=new Date(s.data.date).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
     var meta=time+(info.sub?' · '+info.sub:'');
-    html+='<div class="jl-log__item">'
+    var edit=s.type==='hand'?' role="button" tabindex="0" onclick="handEdit(\''+escHtml(s.data.date)+'\')"':'';
+    html+='<div class="jl-log__item"'+edit+'>'
       +'<div class="jl-log__icon jl-log__icon--'+info.type+'">'+info.icon+'</div>'
       +'<div class="jl-log__info"><div class="jl-log__name">'+escHtml(info.name)+'</div><div class="jl-log__meta">'+meta+'</div></div>'
-      +'<div class="jl-log__val">'+info.val+(info.pb?'<span class="jl-log__pb">PB</span>':'')+'</div>'
+      +'<div class="jl-log__val">'+info.val+(info.pb?'<span class="jl-log__pb">PB</span>':'')+(edit?'<span class="hl-edit">Edit</span>':'')+'</div>'
       +'</div>';
   });
   html+='</div>';
@@ -286,7 +287,7 @@ function renderJournal(){
       +'</div>'
       +'<div class="jl-card__foot">'
       +'<span class="jl-card__date">'+journalDayLabel(k)+'</span>'
-      +'<button class="jl-card__menu" onclick="event.stopPropagation();journalDeleteEntry(\''+k+'\')" aria-label="Delete entry">&#8943;</button>'
+      +(!(entry.title||'').trim()&&!hasNote?'':'<button class="jl-card__menu" onclick="event.stopPropagation();journalDeleteEntry(\''+k+'\')" aria-label="Delete entry">&#8943;</button>')
       +'</div>'
       +'</div>';
   });
@@ -302,6 +303,15 @@ function journalAutoGrow(){
   ta.style.height=Math.max(260,ta.scrollHeight)+'px';
 }
 
+// The day's sessions under the note. Apart from the note itself, so it can be
+// redrawn after a hand log changes without touching unsaved text.
+function journalRefreshLog(){
+  var dateKey=journalEditKey;
+  var entry=loadJournal()[dateKey]||{};
+  var hasWritten=!!(entry.title&&entry.title.trim())||!!(entry.note&&entry.note.trim());
+  document.getElementById('journalEntryLog').innerHTML=(hasWritten||getSessionsForDay(dateKey).some(function(s){return s.type==='hand';}))?journalProgressHTML(dateKey)+journalLogHTML(dateKey):'';
+}
+
 function openJournalEntry(dateKey){
   journalEditKey=dateKey;
   var journal=loadJournal();
@@ -311,7 +321,7 @@ function openJournalEntry(dateKey){
   document.getElementById('journalBodyInput').value=entry.note||'';
   var hasWritten=!!(entry.title&&entry.title.trim())||!!(entry.note&&entry.note.trim());
   document.getElementById('journalEntryDelete').style.display=hasWritten?'flex':'none';
-  document.getElementById('journalEntryLog').innerHTML=(hasWritten||getSessionsForDay(dateKey).some(function(s){return s.type==='hand';}))?journalProgressHTML(dateKey)+journalLogHTML(dateKey):'';
+  journalRefreshLog();
   showScreen('journalEntryScreen');
   journalAutoGrow();
 }

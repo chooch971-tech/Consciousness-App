@@ -148,6 +148,24 @@
     return changed;
   }
 
+  // Forget a hand-logged session. Merges keep the longer of two copies of an
+  // event, so the marker left in its place is longer than any hand log's event
+  // and wins over a device that still has the original.
+  function remove(storage, kind, entry) {
+    const normalized = normalize(kind, entry);
+    if (!normalized) return false;
+    const state = load(storage);
+    const day = state.days[normalized.key];
+    if (!day || !day.events || !day.events[normalized.id]) return false;
+    day.events[normalized.id] = { p: normalized.event.p, s: 0, v: 0, gone: 'hand log removed' };
+    save(storage, state);
+    return true;
+  }
+
+  function liveEvents(day) {
+    return Object.values((day && day.events) || {}).filter(event => event && !event.gone);
+  }
+
   function backfill(storage, histories) {
     const source = histories || {};
     const state = load(storage);
@@ -240,7 +258,7 @@
       awareness[field] = Math.max(0, Number(awareness[field]) || 0);
     });
     ['assigned','completed','days'].forEach(field => { planTotals[field] = Math.max(0, Number(planTotals[field]) || 0); });
-    const events = Object.values((day && day.events) || {});
+    const events = liveEvents(day);
     events.forEach(event => {
       const practice = event.p || 'other';
       const bucket = archive.byPractice[practice] || (archive.byPractice[practice] = { sessions: 0, seconds: 0, best: 0 });
@@ -346,7 +364,7 @@
       if (startKey && key < startKey) return;
       if (endKey && key >= endKey) return;
       const day = state.days[key] || {};
-      const events = Object.values(day.events || {});
+      const events = liveEvents(day);
       let daySeconds = 0;
       events.forEach(event => {
         const practice = event.p || 'other';
@@ -429,6 +447,7 @@
     dayKey,
     normalize,
     record,
+    remove,
     backfill,
     capturePlan,
     summarize,

@@ -55,7 +55,14 @@ function elRecords() {
 }
 function elSessions(id, records) { return Number((records || elRecords())['el:' + id + ':sessions']) || 0; }
 function elBestFeeling(id, records) { return Number((records || elRecords())['el:' + id + ':feel']) || 0; }
-function elBestBreaths(id, records) { return Number((records || elRecords())['el:' + id + ':breaths']) || 0; }
+function elAppBreaths(id) { return Number(elRecords()['el:' + id + ':breaths']) || 0; }
+// Hand logs count here, read live so that editing or deleting one takes effect.
+function elBestBreaths(id) {
+  var hand = typeof handSessions === 'function' ? handSessions() : [];
+  return hand.reduce(function(best, h) {
+    return h.element === id ? Math.max(best, h.breaths || 0) : best;
+  }, elAppBreaths(id));
+}
 
 // Seven breaths at first, then one more than the most ever completed, never
 // past the element's cap. A session released early doesn't raise the count.
@@ -283,7 +290,7 @@ function elFinish(feeling) {
     var k = 'el:' + element.id + ':sessions';
     achState.hwm[k] = (achState.hwm[k] || 0) + 1;
     achState.hwm['el:' + element.id + ':feel'] = Math.max(prevFeel, feeling);
-    achState.hwm['el:' + element.id + ':breaths'] = Math.max(elBestBreaths(element.id), inCount);
+    achState.hwm['el:' + element.id + ':breaths'] = Math.max(elAppBreaths(element.id), inCount);
     if (typeof achSave === 'function') achSave();
   }
   concState.xp += entry.xpEarned;

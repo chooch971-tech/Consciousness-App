@@ -443,6 +443,9 @@ const DEFAULT_STATE = {
   frozenDates: [],           // days a freeze covered (keep the chain unbroken)
   rekindleMonths: [],        // 'YYYY-MM' months whose one rekindle was used
   handSessions: [],          // practice logged by hand (hand-log-client.js); never read by rewards
+  handRemoved: [],           // dates of deleted hand logs, so a stale copy can't restore them
+  handRefundDays: [],        // days whose freeze a hand log gave back
+  dayMarks: [],              // days that stopped (x) or resumed (o) counting; see markPracticed
   brokenRun: null,           // milestone run a break reset, in case a hand log shows it never broke
   lastFreezeSpend: null,     // {dates} a freeze last covered, refundable by a hand log
   rekindle: null,            // pending same-day offer to relight a just-broken streak
@@ -631,7 +634,7 @@ function touchPracticeStreak() {
     // the number can never drift from what the user sees.
     if (!state.practicedDates) state.practicedDates = [];
     if (state.practicedDates.indexOf(todayISO) === -1) {
-      state.practicedDates.push(todayISO);
+      markPracticed(todayISO);
       if (state.practicedDates.length > 365) state.practicedDates = state.practicedDates.slice(-365);
     }
     if (!state.streakCalendarStartDate || todayISO < state.streakCalendarStartDate) {
@@ -717,6 +720,22 @@ function touchPracticeStreak() {
   if (typeof pathQuestRecordCompletion === 'function') pathQuestRecordCompletion();
 }
 
+// Record a practiced day. If deleting a hand log had taken the day off the
+// calendar, practice puts it back, and says so to other devices.
+function markPracticed(dayKey) {
+  state.practicedDates.push(dayKey);
+  if (dayMarkLast(dayKey).slice(-1) === 'x') dayMarkAdd(dayKey, 'o');
+}
+
+function dayMarkLast(dayKey) {
+  return (state.dayMarks || []).filter(function(m) { return m.indexOf(dayKey) === 0; }).sort().pop() || '';
+}
+
+function dayMarkAdd(dayKey, kind) {
+  var n = (parseInt(dayMarkLast(dayKey).slice(11), 10) || 0) + 1;
+  state.dayMarks = (state.dayMarks || []).concat(dayKey + '#' + String(n).padStart(3, '0') + kind);
+}
+
 function backfillPracticedDates() {
   if (!state.practicedDates) state.practicedDates = [];
   var seen = {};
@@ -728,7 +747,7 @@ function backfillPracticedDates() {
     try { iso = presenceDayKey(dateLike); } catch(e) { return; }
     if (!iso || seen[iso]) return;
     seen[iso] = true;
-    state.practicedDates.push(iso);
+    markPracticed(iso);
     added = true;
   }
   (state.history || []).forEach(function(h) { add(h.date); });

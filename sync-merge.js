@@ -24,7 +24,9 @@
       // a permanent fact once recorded by either side, so union instead.
       // rekindleMonths follows the same rule: a month whose rekindle was used on
       // any device stays used everywhere.
-      stringArrays: Object.freeze(['practicedDates', 'frozenDates', 'rekindleMonths']),
+      // handRemoved and dayMarks are what let a deletion survive all this
+      // unioning; see applyHandRemovals.
+      stringArrays: Object.freeze(['practicedDates', 'frozenDates', 'rekindleMonths', 'handRemoved', 'dayMarks']),
       // The calendar beginning only ever moves earlier when an older device
       // supplies missing history; never let a stale snapshot move it forward.
       minDayKeys: Object.freeze(['streakCalendarStartDate'])
@@ -92,6 +94,18 @@
     return cap && out.length > cap ? out.slice(0, cap) : out;
   }
 
+  // Deleting a hand-logged session must outlive a stale copy that still has it.
+  // handRemoved lists the dates of removed sessions. dayMarks holds, per day,
+  // numbered marks ending in x (stopped counting) or o (counts again); the
+  // last mark for a day decides.
+  function applyHandRemovals(out) {
+    const removed = new Set(out.handRemoved || []);
+    if (removed.size) out.handSessions = (out.handSessions || []).filter(function(entry) { return !removed.has(entry.date); });
+    const last = {};
+    (out.dayMarks || []).slice().sort().forEach(function(mark) { last[mark.slice(0, 10)] = mark.slice(-1); });
+    out.practicedDates = (out.practicedDates || []).filter(function(day) { return last[day] !== 'x'; });
+  }
+
   // Union two lists of plain day-key strings ('YYYY-MM-DD'), deduped and
   // sorted ascending, keeping only the most recent `cap` entries.
   function mergeStringArrays(a, b, cap) {
@@ -142,6 +156,7 @@
         out.clockTheme = candidate.clockTheme;
       }
     });
+    if (key === 'presence_v3') applyHandRemovals(out);
     (spec.minDayKeys || []).forEach(function(field) {
       const days = candidates.map(function(candidate) { return candidate[field]; })
         .filter(function(value) { return /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')); })
