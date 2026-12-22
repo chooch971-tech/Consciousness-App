@@ -87,12 +87,11 @@ test('Step III exercises pay Akasha like every exercise, not only Dark Matter af
   // Dark Matter only exists from Prestige 3, so skipping Akasha left these
   // exercises paying nothing but XP for most practitioners.
   const el = fs.readFileSync(path.join(root, 'elements-client.js'), 'utf8');
-  const ms = fs.readFileSync(path.join(root, 'multisense-steps-client.js'), 'utf8');
-  [el, ms].forEach(src => {
-    assert.doesNotMatch(src, /skipOmnia: true/);
-    assert.match(src, /recordExerciseCompletion\(\{ entry: entry, exId: '(elements|multisense)'/);
-    assert.match(src, /akashaDelta: akasha/);
-  });
+  assert.doesNotMatch(el, /skipOmnia: true/);
+  assert.match(el, /recordExerciseCompletion\(\{ entry: entry, exId: 'elements'/);
+  assert.match(el, /akashaDelta: akasha/);
+  const vis = fs.readFileSync(path.join(root, 'visualization-client.js'), 'utf8');
+  assert.match(vis, /exId: visMultiSense \? 'multisense' : 'visual'/, 'Multi-Sense pays through the Visualization award');
   const meta = fs.readFileSync(path.join(root, 'omnia-economy-config-client.js'), 'utf8');
   assert.match(meta, /elements: \{[^}]*minStep:3/);
   assert.match(meta, /multisense: \{[^}]*minStep:3/);

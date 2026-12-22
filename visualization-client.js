@@ -280,6 +280,79 @@ var VIS_REALLIFE = [
 
 var VIS_OBJECTS = VIS_SHAPES; // default
 var currentVisCategory = 'shapes';
+var _visCategoryByMode = { visual: 'shapes', multisense: 'ms_objects' };
+
+// Switch the engine between Visualization and Multi-Sense, keeping each
+// mode's own last scene type.
+function setVisMode(multi) {
+  _visCategoryByMode[visMultiSense ? 'multisense' : 'visual'] = currentVisCategory;
+  visMultiSense = !!multi;
+  currentVisCategory = normalizeVisCategory(_visCategoryByMode[visMultiSense ? 'multisense' : 'visual']);
+}
+
+// ── Multi-Sense (Step III) ─────────────────────────────
+// Multi-Sense is Visualization with a second sense: instead of a still image
+// the practitioner studies a short clip with its sound, then holds sight and
+// sound together, eyes closed (then open), exactly as in Visualization. The
+// scene types follow Bardon's Step III order: objects that make a sound,
+// places, living creatures, people.
+//
+// Clips are added later: a clip whose src is empty shows a "coming soon"
+// card in its place, so the exercise works end to end before any video
+// exists. To add one, put the file in assets/multisense/ and set its src.
+var visMultiSense = false; // true while the Visualization engine runs Multi-Sense
+
+var MS_VIDEO_TYPE_DEFS = [
+  { id: 'ms_objects', label: 'Objects', accent: '--sn-card-rgb:212,184,110; --sn-card-light:#e8cf8a;',
+    glyph: '<svg viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="11" r="6"/><path d="M9 8v3l2 1.5"/><path d="M18 7.5a5 5 0 0 1 0 7M20.5 5a8.5 8.5 0 0 1 0 12"/></svg>' },
+  { id: 'ms_places', label: 'Places', accent: '--sn-card-rgb:126,184,164; --sn-card-light:#9ed8c4;',
+    glyph: '<svg viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2 19 9 8l4 6 3-4 6 9Z"/><circle cx="17" cy="5" r="2"/></svg>' },
+  { id: 'ms_animals', label: 'Animals', accent: '--sn-card-rgb:212,149,110; --sn-card-light:#e8b08e;',
+    glyph: '<svg viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18c0-4 3-7 7-7s7 3 7 7"/><path d="M8 11 6 5l4 3M16 11l2-6-4 3"/><circle cx="10" cy="14" r=".6" fill="currentColor"/><circle cx="14" cy="14" r=".6" fill="currentColor"/></svg>' },
+  { id: 'ms_people', label: 'People', accent: '--sn-card-rgb:178,143,207; --sn-card-light:#c8a8e0;',
+    glyph: '<svg viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M5 20c.8-4 3.6-6.5 7-6.5s6.2 2.5 7 6.5"/></svg>' }
+];
+
+// src: '' until the clip is supplied (see above).
+var MS_VIDEO_CLIPS = {
+  ms_objects: [
+    { shape:'video', id:'pendulum_clock', label:'Pendulum clock ticking', src:'' },
+    { shape:'video', id:'gong', label:'A gong being struck', src:'' },
+    { shape:'video', id:'brook', label:'A murmuring brook', src:'' },
+    { shape:'video', id:'wheat_field', label:'Wheat swaying in the wind', src:'' },
+    { shape:'video', id:'iron_bell', label:'An iron bell ringing', src:'' },
+    { shape:'video', id:'fireplace', label:'A crackling fireplace', src:'' },
+    { shape:'video', id:'rain_window', label:'Rain on a window', src:'' },
+    { shape:'video', id:'singing_bowl', label:'A singing bowl', src:'' }
+  ],
+  ms_places: [
+    { shape:'video', id:'forest_birds', label:'A forest full of birdsong', src:'' },
+    { shape:'video', id:'garden_bees', label:'A garden humming with bees', src:'' },
+    { shape:'video', id:'village_square', label:'A village square', src:'' },
+    { shape:'video', id:'meadow_wind', label:'A meadow in the wind', src:'' },
+    { shape:'video', id:'seashore', label:'Waves on a shore', src:'' },
+    { shape:'video', id:'city_street', label:'A busy city street', src:'' }
+  ],
+  ms_animals: [
+    { shape:'video', id:'cat_cleaning', label:'A cat cleaning herself', src:'' },
+    { shape:'video', id:'cat_milk', label:'A cat drinking milk', src:'' },
+    { shape:'video', id:'dog_running', label:'A dog barking and running', src:'' },
+    { shape:'video', id:'bird_flight', label:'A bird in flight', src:'' },
+    { shape:'video', id:'horse_grazing', label:'A horse grazing', src:'' },
+    { shape:'video', id:'hens', label:'Hens scratching the ground', src:'' }
+  ],
+  ms_people: [
+    { shape:'video', id:'person_walking', label:'Someone walking', src:'' },
+    { shape:'video', id:'person_working', label:'Someone at work', src:'' },
+    { shape:'video', id:'person_speaking', label:'Someone speaking', src:'' },
+    { shape:'video', id:'child_laughing', label:'A child laughing', src:'' }
+  ]
+};
+
+// Leaving a screen must silence any clip on it.
+function pauseVisVideos() {
+  document.querySelectorAll('video.vis-video').forEach(function(v) { try { v.pause(); } catch (e) {} });
+}
 
 var VIS_IMAGE_TYPE_DEFS = [
   {
@@ -305,13 +378,15 @@ var VIS_IMAGE_TYPE_DEFS = [
 ];
 
 function availableVisImageTypes() {
+  if (visMultiSense) return MS_VIDEO_TYPE_DEFS;
   return VIS_IMAGE_TYPE_DEFS.filter(function(type) {
     return type.id !== 'custom' || loadCustomVisImages().length > 0;
   });
 }
 
 function normalizeVisCategory(category) {
-  return availableVisImageTypes().some(function(type) { return type.id === category; }) ? category : 'shapes';
+  var types = availableVisImageTypes();
+  return types.some(function(type) { return type.id === category; }) ? category : types[0].id;
 }
 
 var VIS_OBJECTS = [
@@ -789,7 +864,7 @@ function buildMultiSenseSetupHTML() {
 function swapMultiSenseSetupScene() {
   pickMultiSenseScene();
   var contentEl = document.getElementById('exSetupContent');
-  if (contentEl) contentEl.innerHTML = typeof buildMs3SetupHTML === 'function' ? buildMs3SetupHTML() : buildMultiSenseSetupHTML();
+  if (contentEl) contentEl.innerHTML = buildMultiSenseSetupHTML();
 }
 
 function renderMultiSenseMedia(scene) {
@@ -869,6 +944,12 @@ function switchVisDifficulty(diff) {
 }
 
 function pickVisObject() {
+  if (visMultiSense) {
+    var clips = MS_VIDEO_CLIPS[currentVisCategory] || MS_VIDEO_CLIPS.ms_objects;
+    var next = clips[Math.floor(Math.random() * clips.length)];
+    if (clips.length > 1 && currentVisObject && next.id === currentVisObject.id) return pickVisObject();
+    return next;
+  }
   if (currentVisCategory === 'custom') {
     var customImgs = loadCustomVisImages();
     if (!customImgs.length) return VIS_SHAPES[0];
@@ -886,6 +967,21 @@ function renderVisObject(obj, size) {
   if (!obj) return '';
   size = size || 120;
   var half = size / 2;
+  if (obj.shape === 'video') {
+    // Plays only while studying: during a rep the eyes are closed (or fixed
+    // on one point) and the clip would be noise, so it shows as a still tile.
+    var playable = obj.src && size >= 170 && !visRepActive;
+    if (playable) {
+      return '<video class="vis-video" src="' + obj.src + '" playsinline loop controls preload="metadata"'
+        + ' style="width:' + Math.round(size * 1.25) + 'px;max-width:100%;max-height:' + size + 'px;border-radius:10px;display:block;background:#000;"></video>';
+    }
+    var small = size < 60;
+    return '<div class="vis-video-tile" style="width:' + (small ? size : Math.round(size * 1.25)) + 'px;max-width:100%;height:' + (small ? size : Math.round(size * 0.75)) + 'px;">'
+      + '<svg viewBox="0 0 24 24" width="' + (small ? 14 : 30) + '" height="' + (small ? 14 : 30) + '" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2.5" y="5" width="14" height="14" rx="2"/><path d="M16.5 10 21.5 7v10l-5-3"/></svg>'
+      // The clip's name is already printed beneath it on every screen.
+      + (small || obj.src ? '' : '<span class="vis-video-tile__soon">Clip coming soon</span>')
+      + '</div>';
+  }
   if (obj.shape === 'photo') {
     return '<div style="width:'+size+'px;height:'+size+'px;display:flex;align-items:center;justify-content:center;">'
       + '<img src="'+obj.src+'" alt="'+obj.label+'" style="max-width:'+size+'px;max-height:'+size+'px;object-fit:contain;border-radius:8px;display:block;">'
@@ -1016,9 +1112,11 @@ function setupVisPreview() {
 // Sessions saved before eye modes existed belong to the Closed Eyes foundation.
 function getVisualizationBest(eyesMode) {
   var targetEyes = eyesMode === 'open' ? 'open' : 'closed';
+  // Visualization and Multi-Sense share this engine but keep separate records.
+  var recordType = (typeof visMultiSense !== 'undefined' && visMultiSense) ? 'multi-sense' : 'visualization';
   var history = (typeof concState !== 'undefined' && Array.isArray(concState.history)) ? concState.history : [];
   return history.reduce(function(best, session) {
-    if (!session || session.type !== 'visualization') return best;
+    if (!session || session.type !== recordType) return best;
     var sessionEyes = session.eyesMode === 'open' ? 'open' : 'closed';
     if (sessionEyes !== targetEyes) return best;
     if (Object.prototype.hasOwnProperty.call(session, 'cleanSeconds')) {
@@ -1078,18 +1176,19 @@ function setVisEyesMode(mode) {
 }
 
 function buildVisualizationSetupHTML() {
-  return '<div class="sn-setup vis-setup">'
+  var ms = visMultiSense;
+  return '<div class="sn-setup vis-setup' + (ms ? ' vis-setup--ms' : '') + '">'
     + '<div class="sn-hero-card vis-hero-card">'
-    + '<div class="sn-head"><div class="sn-head__label">Build an image</div>'
-    + '<button type="button" class="aud-omnia-peek" onclick="openExExplainer(\'visual\')" aria-label="How Visualization works">'
-    + '<span class="clk-omnia-peek-head"><span class="clk-omnia-spin">' + omniaHeadOnlySVG(34, 32) + '</span></span></button></div>'
-    + '<div class="sense-choice-label">Image type</div>'
+    + '<div class="sn-head"><div class="sn-head__label">' + (ms ? 'Hold sight and sound together' : 'Build an image') + '</div>'
+    + (ms ? '' : '<button type="button" class="aud-omnia-peek" onclick="openExExplainer(\'visual\')" aria-label="How Visualization works">'
+      + '<span class="clk-omnia-peek-head"><span class="clk-omnia-spin">' + omniaHeadOnlySVG(34, 32) + '</span></span></button>') + '</div>'
+    + '<div class="sense-choice-label">' + (ms ? 'Scene type' : 'Image type') + '</div>'
     + '<div class="sn-modes vis-image-types" id="visImageTypeRow">' + visImageTypeOptionsHTML() + '</div>'
     + '<div class="sense-eyes-picker">'
     + '<div class="sense-choice-label">Practice mode</div>'
     + '<div class="sense-eyes-options" id="visEyesRow">' + visEyesOptionsHTML() + '</div></div>'
     + '<div class="vis-preview-card">'
-    + '<div class="sense-choice-label vis-preview-kicker">Memorize this image</div>'
+    + '<div class="sense-choice-label vis-preview-kicker">' + (ms ? 'Watch and listen' : 'Memorize this image') + '</div>'
     + '<div class="vis-object-wrap" id="visPreviewWrap"></div>'
     + '<div class="vis-preview-name" id="visPreviewName"></div>'
     + '</div></div>'
@@ -1111,6 +1210,13 @@ function startVisSession() {
   if (studyObj) studyObj.innerHTML = renderVisObject(currentVisObject, 275);
   if (studyLabel) studyLabel.textContent = currentVisObject.label;
   if (studyStartBtn) studyStartBtn.textContent = visOpenEyesMode ? 'Start with Open Eyes' : 'Close Eyes & Start';
+  var studyTitle = document.getElementById('visStudyTitle');
+  if (studyTitle) studyTitle.textContent = visMultiSense ? 'watch and listen' : 'study the object';
+  var studyHint = document.getElementById('visStudyHint');
+  if (studyHint) studyHint.textContent = visMultiSense
+    ? 'Take in every detail of the sight and the sound. Close your eyes when ready, then tap below.'
+    : 'Memorize every detail. Close your eyes when ready, then tap below.';
+  pauseVisVideos();
   showScreen('visStudyScreen');
 }
 
@@ -1128,13 +1234,16 @@ function beginVisSession() {
   var beginRepBtn2 = document.getElementById('visBeginRepBtn');
   var holdLabel2 = document.getElementById('visHoldLabel');
   var lostBtn2 = document.getElementById('visLostBtn');
-  if (lostBtn2) lostBtn2.textContent = 'Image Faded';
+  if (lostBtn2) lostBtn2.textContent = visMultiSense ? 'Scene Faded' : 'Image Faded';
+  var sessionTitle = document.getElementById('visSessionTitle');
+  if (sessionTitle) sessionTitle.textContent = visMultiSense ? 'multi-sense' : 'visualization';
+  pauseVisVideos();
   if (visOpenEyesMode) {
     if (beginRepBtn2) beginRepBtn2.textContent = 'Start with Open Eyes';
-    if (holdLabel2) holdLabel2.textContent = 'Fix your gaze. Hold awareness.';
+    if (holdLabel2) holdLabel2.textContent = visMultiSense ? 'Fix your gaze. See it and hear it.' : 'Fix your gaze. Hold awareness.';
   } else {
     if (beginRepBtn2) beginRepBtn2.textContent = 'Close Eyes & Start';
-    if (holdLabel2) holdLabel2.textContent = 'Hold the image.';
+    if (holdLabel2) holdLabel2.textContent = visMultiSense ? 'Hold the scene: sight and sound together.' : 'Hold the image.';
   }
 
   showScreen('visSessionScreen');
@@ -1159,6 +1268,7 @@ function recordHalt() {
 function startVisRep() {
   visHalts = 0;
   visRepActive = true;
+  pauseVisVideos();
   visRepPausedMs = 0;
   visRefreshPauseStart = null;
   // Hide switch button once rep begins
@@ -1351,13 +1461,16 @@ function saveVisSessionResult() {
         return { seconds:rep.seconds, halts:rep.halts || 0, object:rep.object && rep.object.label ? rep.object.label : '' };
       }),
       notes: notes,
-      type: 'visualization',
+      type: visMultiSense ? 'multi-sense' : 'visualization',
       object: visReps.length > 0 ? visReps[0].object.label : ''
     },
-    exId: 'visual',
+    exId: visMultiSense ? 'multisense' : 'visual',
     omniaSeconds: totalXP,
-    reachedRec: omniaReachedRecommendation('visual', _visWallSec)
+    reachedRec: omniaReachedRecommendation(visMultiSense ? 'multisense' : 'visual', _visWallSec)
   });
+  // Multi-Sense is an advanced drill: Dark Matter on top from Prestige 3.
+  var _visDm = visMultiSense && typeof mintDarkMatterFromPractice === 'function'
+    ? mintDarkMatterFromPractice(DARK_MATTER_PER_ADVANCED) : 0;
 
   currentVisObject = pickVisObject();
   var wrap = document.getElementById('visPreviewWrap');
@@ -1370,11 +1483,12 @@ function saveVisSessionResult() {
     completionFlowQueueLevelUp(concState.level, 'concentration');
   }
   showSessionComplete({
-    title: 'Sharp as ever.',
+    title: visMultiSense ? 'Scene held.' : 'Sharp as ever.',
     sub: visReps.length + ' rep' + (visReps.length !== 1 ? 's' : ''),
     xp: totalXP,
     akashaDelta: _akashaDeltaVis,
     stat3: { label: 'Session', color: 'blue', value: fmtTimer(_totalSecVis) },
+    omniaMsg: _visDm ? '+' + _visDm + ' ◆ Dark Matter.' : null,
     onDone: function() {
       renderConcHome();
       showScreen('homeScreen');
@@ -1481,7 +1595,7 @@ var EXERCISE_DEFS = {
     name: 'Visualization',
     // No instruction block — Omnia's head above the picker opens the tutorial.
     desc: '',
-    setupHTML: function() { return buildVisualizationSetupHTML(); },
+    setupHTML: function() { setVisMode(false); return buildVisualizationSetupHTML(); },
     begin: function() {
       startVisSession();
     }
@@ -1499,9 +1613,9 @@ var EXERCISE_DEFS = {
     // The landing carries the framing now, so the description block would just
     // repeat it above the scene card.
     desc: '',
-    // Step III sections (multisense-steps-client.js); Objects keeps the scenes.
-    setupHTML: function() { return buildMs3SetupHTML(); },
-    begin: function() { ms3Begin(); }
+    // Visualization's engine in Multi-Sense mode: video clips with sound.
+    setupHTML: function() { setVisMode(true); return buildVisualizationSetupHTML(); },
+    begin: function() { startVisSession(); }
   },
   auditory: {
     icon: '&#127911;',
@@ -1936,7 +2050,7 @@ function openExerciseSetup(ex) {
   contentEl.innerHTML = html;
   showScreen('exSetupScreen');
   // Wire dynamic content AFTER screen is shown so elements are in visible DOM
-  if (ex === 'visual') {
+  if (ex === 'visual' || ex === 'multisense') {
     setupVisPreview();
   }
   if (ex === 'auditory') { buildSoundGrid(); }
@@ -2203,6 +2317,7 @@ window.addEventListener('DOMContentLoaded', function() { selectConcStep(concDefa
 // Setup screen back and begin
 document.getElementById('exSetupBack').addEventListener('click', function() {
   stopAllAudio();
+  pauseVisVideos();
   showScreen('homeScreen');
   if (typeof returnAfterExercise === 'function') returnAfterExercise(exSetupOriginMode);
   else switchMode('concentration');
@@ -2234,6 +2349,7 @@ function switchVisCategory(cat) {
 
 document.getElementById('visStudyStartBtn').addEventListener('click', beginVisSession);
 document.getElementById('visStudyCancelBtn').addEventListener('click', function() {
+  pauseVisVideos();
   showScreen('homeScreen');
   switchMode('concentration');
 });

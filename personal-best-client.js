@@ -34,23 +34,14 @@ function pbDescribe(entry) {
       trendIsTime: false
     };
   }
-  // Step III Multi-Sense holds; older flat Multi-Sense logs carry no time.
-  if (entry.type === 'multi-sense' && entry.msSection) {
-    return {
-      group: 'multi-sense:' + entry.msSection + ':' + entry.msStage + ':' + (entry.eyesMode || 'closed'),
-      bestLabel: 'Longest held scene',
-      best: Number(entry.seconds) || 0,
-      trendLabel: 'longest hold',
-      trend: Number(entry.seconds) || 0,
-      trendHigher: true,
-      trendIsTime: true
-    };
-  }
-  if (entry.type === 'visualization' || entry.type === 'auditory') {
+  // Multi-Sense logs made before it timed its holds carry no seconds.
+  if (entry.type === 'multi-sense' && typeof entry.seconds !== 'number') return null;
+  if (entry.type === 'visualization' || entry.type === 'auditory' || entry.type === 'multi-sense') {
     var vis = entry.type === 'visualization';
+    var ms = entry.type === 'multi-sense';
     return {
       group: entry.type + ':' + (entry.eyesMode || 'closed'),
-      bestLabel: vis ? 'Longest unbroken image' : 'Longest unbroken sound',
+      bestLabel: ms ? 'Longest held scene' : vis ? 'Longest unbroken image' : 'Longest unbroken sound',
       best: Number(entry.seconds) || 0,
       trendLabel: 'longest hold',
       trend: Number(entry.seconds) || 0,

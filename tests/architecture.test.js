@@ -839,7 +839,7 @@ test('Visualization setup mirrors Senses with explicit eye modes and image types
 });
 
 test('Visualization shows an eye-mode-specific clean personal record like Senses', () => {
-  assert.match(visualizationClient, /function getVisualizationBest\(eyesMode\)[\s\S]*?session\.type !== 'visualization'[\s\S]*?session\.eyesMode === 'open'[\s\S]*?session\.cleanSeconds[\s\S]*?session\.visualReps/);
+  assert.match(visualizationClient, /function getVisualizationBest\(eyesMode\)[\s\S]*?recordType = [^;]*'multi-sense' : 'visualization'[\s\S]*?session\.type !== recordType[\s\S]*?session\.eyesMode === 'open'[\s\S]*?session\.cleanSeconds[\s\S]*?session\.visualReps/);
   assert.match(visualizationClient, /function visualizationRecordHTML\(\)[\s\S]*?Open Eyes[\s\S]*?Closed Eyes[\s\S]*?sn-record vis-record[\s\S]*?Record/);
   assert.match(visualizationClient, /function setVisEyesMode\(mode\)[\s\S]*?refreshVisualizationRecord\(\)/);
   assert.match(visualizationClient, /id="visRecordWrap">' \+ visualizationRecordHTML\(\)/);

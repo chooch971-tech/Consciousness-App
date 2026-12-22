@@ -187,7 +187,7 @@ function elRenderSession() {
   }
 
   el.innerHTML = '<div class="el-session" style="--el-rgb:' + element.rgb + ';">'
-    + '<div class="el-top"><button class="ms3-discard" type="button" onclick="elDiscard()">&#215; Discard</button>'
+    + '<div class="el-top"><button class="el-discard" type="button" onclick="elDiscard()">&#215; Discard</button>'
     + '<span class="el-top-label">' + element.name + ' · ' + (s.phase === 'in' ? 'accumulate' : 'release') + ' · eyes ' + s.pick.eyes + '</span></div>'
     + '<div class="el-body" id="elTap">'
     + '<div class="el-sphere" style="--el-orb:' + orbColor + '; --el-full:' + full.toFixed(3) + ';"></div>'
