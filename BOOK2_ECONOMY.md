@@ -115,6 +115,10 @@ This honors "my daily practice matters in Book II" without farmability
 ## 6. Balance invariants (check on every economy change)
 
 1. Practice ≥ idle: pumps at cap must not out-earn 2 daily advanced sessions.
+   Akasha pumps meet this through the practice charge (`OMNIA_CHARGE_MULTS`):
+   35% of full rate with no session in 24h, then 105 / 115 / 125% for one, two
+   and three. Most idle income is therefore earned by practicing. Dark Matter
+   pumps are not charged.
 2. Every mint path routes through a clamp (rate + daily cap).
 3. New sinks price in BOTH currencies (akasha keeps beginner practice relevant).
 4. Time gates (rests) stay ≈ 0.5× the currency pace, so neither feels vestigial.

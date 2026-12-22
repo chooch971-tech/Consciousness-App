@@ -97,6 +97,8 @@ function mergeOmniaPull(localStr, cloudStr) {
   // fold it ungated: keep the higher stack count and OR the legacy flag.
   base.devotionStacks = Math.min(24, Math.max(Number(base.devotionStacks) || 0, Number(other.devotionStacks) || 0));
   base.devotionEarned = !!(base.devotionEarned || other.devotionEarned);
+  // The free launch charge is given once: keep the earliest.
+  if (other.chargeGiftMs) base.chargeGiftMs = Math.min(base.chargeGiftMs || Infinity, other.chargeGiftMs);
   // The one-time wallet-recovery flag is monotonic: once any device has run the
   // recovery, OR it across snapshots so no other device repeats it.
   base._walletRecoveredV1 = !!(base._walletRecoveredV1 || other._walletRecoveredV1);

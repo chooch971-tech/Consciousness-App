@@ -1904,6 +1904,8 @@ function mergeOmniaKey(snaps) {
     // stack count (capped at 24 / +48%) and OR the legacy flag, ungated.
     base.devotionStacks = Math.min(24, Math.max(Number(base.devotionStacks) || 0, Number(o.devotionStacks) || 0));
     base.devotionEarned = !!(base.devotionEarned || o.devotionEarned);
+    // The free launch charge is given once: keep the earliest.
+    if (o.chargeGiftMs) base.chargeGiftMs = Math.min(base.chargeGiftMs || Infinity, o.chargeGiftMs);
     if (((o._resetAt) || 0) !== baseReset) return;
     // Permanent across turnings: magical tools, Book II bodies, story.
     const oT = ((o.bookII || {}).tools) || {};

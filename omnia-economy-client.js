@@ -171,9 +171,109 @@ function omniaAttunementDiscountMult(level, attuneId) {
   return 1 - ((band - 1) / (OMNIA_MASTERY_SPAN - 1)) * depth;
 }
 
-// Each Akasha pump owns an additive hourly rate. Step, sessions, and body levels
-// do not participate: Current/mastery, paired Resonance, and that pump's
-// construction state are its entire production formula. Explicit Akasha boosts
+// ── Practice charge ──────────────────────────────────────────────────────────
+// The generators run on practice. A session of five minutes or more charges
+// them for 24 hours; up to three within the window add together. Uncharged,
+// they keep a low hum. The charge used to be absent altogether, which made a
+// day of idling worth 12 to 22 sessions, so checking the app beat practicing.
+//
+// It is read from the session histories rather than stored: they already sync,
+// and hand-logged sessions, which must pay nothing, are not in them.
+var OMNIA_CHARGE_MULTS = [0.35, 1.05, 1.15, 1.25]; // by sessions in the window
+var OMNIA_CHARGE_MS = 24 * 3600000;
+var OMNIA_CHARGE_MIN_SEC = 300;
+var OMNIA_BUILD_HELP_RATE = 3;     // build minutes saved per minute practiced
+var OMNIA_BUILD_HELP_DAILY = 90;   // most build minutes saved in a day
+
+// When each charge began, oldest first. The launch gift counts as one session.
+function omniaChargeTimes() {
+  var times = [];
+  function add(h, sec) {
+    var t = sec >= OMNIA_CHARGE_MIN_SEC ? new Date(h.date).getTime() : NaN;
+    if (t) times.push(t);
+  }
+  if (typeof concState !== 'undefined' && concState) (concState.history || []).forEach(function(h) {
+    add(h, Math.max(h.durationSec || 0, h.sessionDurationSec || 0, h.seconds || 0));
+  });
+  if (typeof state !== 'undefined' && state) (state.history || []).forEach(function(h) { add(h, (h.durationMin || 0) * 60); });
+  if (omniaState.chargeGiftMs) times.push(omniaState.chargeGiftMs);
+  return times.sort(function(a, b) { return a - b; });
+}
+
+function omniaChargeMultAt(t, times) {
+  // Time before this rule existed is paid as it was then.
+  if (omniaState.chargeGiftMs && t < omniaState.chargeGiftMs) return 1;
+  var n = times.filter(function(s) { return s <= t && t < s + OMNIA_CHARGE_MS; }).length;
+  return OMNIA_CHARGE_MULTS[Math.min(n, OMNIA_CHARGE_MULTS.length - 1)];
+}
+
+// Hours between two moments, each weighted by the charge in force at the time.
+function omniaChargedHours(from, to) {
+  var times = omniaChargeTimes();
+  var cuts = [from, to];
+  times.forEach(function(s) {
+    [s, s + OMNIA_CHARGE_MS].forEach(function(c) { if (c > from && c < to) cuts.push(c); });
+  });
+  cuts.sort(function(a, b) { return a - b; });
+  var sum = 0;
+  for (var i = 1; i < cuts.length; i++) sum += (cuts[i] - cuts[i - 1]) * omniaChargeMultAt(cuts[i - 1], times);
+  return sum / 3600000;
+}
+
+// The charge now, and how long until it next drops.
+function omniaChargeNow() {
+  omniaGiveLaunchCharge();
+  var now = Date.now();
+  var live = omniaChargeTimes().filter(function(s) { return s <= now && now < s + OMNIA_CHARGE_MS; });
+  var level = Math.min(live.length, OMNIA_CHARGE_MULTS.length - 1);
+  return {
+    mult: OMNIA_CHARGE_MULTS[level],
+    level: level,
+    msLeft: level ? live[live.length - level] + OMNIA_CHARGE_MS - now : 0
+  };
+}
+
+// Everyone starts with one free charge, so nobody opens the update to slower
+// generators. Synced as the earliest value, so it is given once per account.
+function omniaGiveLaunchCharge() {
+  if (!omniaState.chargeGiftMs) omniaState.chargeGiftMs = Date.now();
+}
+
+// Called once per finished session, after it has joined the history. Shortens
+// running Akasha upgrades and reports what the session did for the generators.
+// Dark Matter builds are left alone: that current cannot be hurried.
+function omniaPracticePower(seconds) {
+  if (typeof omniaState === 'undefined' || !omniaState) return null;
+  omniaAccrue(); // settle the time a generator spent offline before its build moves
+  var now = Date.now();
+  var day = presenceDayKey();
+  if (omniaState.buildHelpDay !== day) { omniaState.buildHelpDay = day; omniaState.buildHelpMin = 0; }
+  var help = Math.min(Math.floor((seconds || 0) / 60) * OMNIA_BUILD_HELP_RATE, OMNIA_BUILD_HELP_DAILY - (omniaState.buildHelpMin || 0));
+  var builds = omniaState.upgradeBuilds || {};
+  var saved = 0;
+  Object.keys(builds).forEach(function(id) {
+    if (/^dm/.test(id) || !(builds[id] > now)) return;
+    var end = Math.max(now, builds[id] - help * 60000);
+    saved = Math.max(saved, Math.ceil((builds[id] - end) / 60000));
+    builds[id] = end;
+  });
+  if (saved > 0) omniaState.buildHelpMin = (omniaState.buildHelpMin || 0) + saved;
+  saveOmniaState();
+  return { charged: (seconds || 0) >= OMNIA_CHARGE_MIN_SEC, pct: Math.round(omniaChargeNow().mult * 100), buildMin: saved };
+}
+
+function omniaPowerText(p) {
+  if (!p) return '';
+  return [
+    p.charged ? 'Generators charged for 24h · ' + p.pct + '%' : '',
+    p.buildMin > 0 ? 'Upgrade ' + p.buildMin + ' min closer' : ''
+  ].filter(Boolean).join(' · ');
+}
+
+// Each Akasha pump owns an additive hourly rate at full power. Step and body
+// levels do not participate: Current/mastery, paired Resonance, and that pump's
+// construction state are its entire formula. The practice charge above scales
+// all pumps alike, and is applied where this rate is shown or accrued. Explicit Akasha boosts
 // remain rewards, while prestige/devotion apply later at accrual time.
 function omniaPumpRatesPerHour() {
   var rates = {};
@@ -191,7 +291,7 @@ function omniaPumpRatesPerHour() {
 
 function omniaRatePerHour() {
   var rates = omniaPumpRatesPerHour();
-  return Math.floor(Object.keys(rates).reduce(function(sum, gid) { return sum + (rates[gid] || 0); }, 0));
+  return Math.floor(Object.keys(rates).reduce(function(sum, gid) { return sum + (rates[gid] || 0); }, 0) * omniaChargeNow().mult);
 }
 
 // Reservoir capacity is autonomous: only this pump's own Deep Vessel matters.
@@ -242,10 +342,12 @@ function omniaUpgradeAtMax(upgId) {
 function omniaAccrue() {
   var now = Date.now();
   var elapsedHours = Math.max(0, (now - (omniaState.lastTick || now)) / 3600000);
+  omniaGiveLaunchCharge();
   if (elapsedHours > 0) {
     if (!omniaState.reservoirs || typeof omniaState.reservoirs !== 'object') omniaState.reservoirs = {};
     var mult = omniaPrestigeMult() * omniaDevotionMult();
-    var shares = omniaPumpShares();
+    var rates = omniaPumpRatesPerHour();
+    var chargedHours = omniaChargedHours(omniaState.lastTick || now, now);
     var n = omniaGenUnlockedCount(), earned = 0;
     for (var i = 0; i < n; i++) {
       var gid = OMNIA_GEN_META[i].id;
@@ -253,7 +355,7 @@ function omniaAccrue() {
       // remainder every call, so frequent accrual (the once-a-second live tick)
       // would never move slowly-filling pumps. Reservoirs hold floats; the UI
       // floors them only for display.
-      var gain = elapsedHours * (shares[gid] || 0) * mult;
+      var gain = chargedHours * (rates[gid] || 0) * mult;
       if (gain <= 0) continue;
       var cap = omniaPumpReservoirCap(i);
       var before = omniaState.reservoirs[gid] || 0;

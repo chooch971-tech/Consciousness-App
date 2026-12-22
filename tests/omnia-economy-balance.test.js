@@ -100,7 +100,8 @@ test('Akasha pumps produce independently without redistributing neighboring rate
   assert.equal(constructing.gen3, upgraded.gen3);
   assert.equal(
     economy.omniaRatePerHour(),
-    Math.floor(constructing.gen2 + constructing.gen3)
+    // The shown rate is the pumps' own output times the practice charge.
+    Math.floor((constructing.gen2 + constructing.gen3) * economy.omniaChargeNow().mult)
   );
 });
 

@@ -218,6 +218,11 @@ function showSessionComplete(opts) {
       : '<div class="so-rekindle-card"><div class="so-rekindle-kicker">🔥 Rekindling · ' + _prk.done + ' of ' + _prk.need + '</div>'
         + '<div class="so-rekindle-text">One more session today relights your ' + _prk.prevDays + '-day streak.</div></div>';
 
+  // What the session did for the generators (set by recordExerciseCompletion).
+  var _ppw = window._pendingPower || null;
+  window._pendingPower = null;
+  var powerText = typeof omniaPowerText === 'function' ? omniaPowerText(_ppw) : '';
+
   el.innerHTML =
     buildOmniaShowerHtml()
     + '<div class="tut-legend-title">' + opts.title + '</div>'
@@ -236,6 +241,7 @@ function showSessionComplete(opts) {
     + '<span class="tut-legend-card-value">' + opts.stat3.value + '</span>'
     + '</div>'
     + '</div>'
+    + (powerText ? '<div class="sc-power">' + powerText.replace(' · Upgrade', '<br>Upgrade') + '</div>' : '')
     + rekindleHtml
     + intentionHtml
     + personalBestHtml

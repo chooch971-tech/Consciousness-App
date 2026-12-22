@@ -83,6 +83,7 @@ function renderOmniaEngine() {
   var stepNum2 = omniaState.bardonStep || 1;
   var rateBadge = document.getElementById('omniaGenRateNum');
   if (rateBadge) rateBadge.textContent = omniaRatePerHour();
+  renderOmniaCharge();
   var genTitleEl = document.getElementById('omniaGenTitle');
   if (genTitleEl) genTitleEl.textContent = 'Akasha Generator' + (omniaGenUnlockedCount() >= 2 ? 's' : '');
   var genBoostEl = document.getElementById('omniaGenBoost');
@@ -560,10 +561,27 @@ function omniaPumpReservoirCap(idx) {
   var vesselId = OMNIA_GEN_META[idx].vessel;
   return omniaVesselReservoirCap(vesselId, (omniaState.upgrades && omniaState.upgrades[vesselId]) || 1);
 }
-// Pump rates are already independent and additive; retain this accessor name
-// for the accrual and rendering paths that consume the per-pump map.
+// The line that says what the generators are running on, and for how long.
+function renderOmniaCharge() {
+  var el = document.getElementById('omniaGenCharge');
+  if (!el) return;
+  var c = omniaChargeNow();
+  el.classList.toggle('charged', c.level > 0);
+  el.textContent = c.level
+    ? 'Charged · ' + Math.round(c.mult * 100) + '% · ' + fmtDuration(Math.ceil(c.msLeft / 60000)) + ' left'
+    : 'Low hum · ' + Math.round(c.mult * 100) + '% · practice to charge';
+  el.onclick = function() {
+    showToast('Five minutes of practice charges the generators for 24 hours. Up to three sessions add together.', 4600);
+  };
+}
+
+// Per-pump rates as they run right now, practice charge included. For display;
+// accrual weighs each stretch of time by its own charge (omniaAccrue).
 function omniaPumpShares() {
-  return omniaPumpRatesPerHour();
+  var rates = omniaPumpRatesPerHour();
+  var charge = omniaChargeNow().mult;
+  Object.keys(rates).forEach(function(gid) { rates[gid] *= charge; });
+  return rates;
 }
 // How much a pump's own hourly share would change if its Akashic Current
 // were the next level up. Mutates upgrades[gid] for the single synchronous

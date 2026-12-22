@@ -584,6 +584,9 @@ function recordExerciseCompletion(opts) {
   if (typeof pbOnCompletion === 'function') pbOnCompletion(opts.entry);
   pushHistory(concState.history, opts.entry, 100);
   recordPracticeReviewEntry('concentration', opts.entry);
+  var _pe = opts.entry || {};
+  window._pendingPower = typeof omniaPracticePower === 'function'
+    ? omniaPracticePower(Math.max(_pe.durationSec || 0, _pe.sessionDurationSec || 0, _pe.seconds || 0)) : null;
   if (typeof vigilOnSessionComplete === 'function') {
     var _e = opts.entry || {};
     vigilOnSessionComplete(Math.max(_e.durationSec || 0, _e.sessionDurationSec || 0, _e.seconds || 0, opts.omniaSeconds || 0));
@@ -2007,6 +2010,7 @@ function submitSurvey() {
   recordPracticeReviewEntry('awareness', awarenessHistoryEntry);
   if (state.history.length > 100) state.history.length = 100;
   saveState();
+  var powerText = typeof omniaPracticePower === 'function' ? omniaPowerText(omniaPracticePower(surveyDurationMin * 60)) : '';
   if (typeof achOnAwarenessSession === 'function') achOnAwarenessSession(surveyDurationMin);
   if (typeof evaluateGiftPath === 'function') { evaluateGiftPath(); updateGiftPathButton(); }
 
@@ -2033,6 +2037,7 @@ function submitSurvey() {
     + (clarityResult.chainMult > 1 ? ' · <span style="color:#d4b08e;">chain ×' + clarityResult.chainMult.toFixed(2) + '</span>' : '')
     + (clarityResult.momentumMult > 1 ? ' · <span style="color:var(--accent);">momentum ×' + clarityResult.momentumMult.toFixed(2) + '</span>' : '')
     + '</div>'
+    + (powerText ? '<div class="adapt-text" style="margin-top:8px; color:#8ecce0;">' + powerText + '</div>' : '')
     + '<div class="adapt-text" style="margin-top:8px">Rank ' + state.level + ': ' + rankTitle + '</div>'
     + '<div class="adapt-text" style="margin-top:8px; color:var(--accent);">' + nudgeMsg + '</div>'
     + '<div class="adapt-text" style="margin-top:4px; opacity:.6;">Next interval: ' + fmtInterval(newParams.intervalSec) + ' (' + offsetStr + ' from base)</div>'
