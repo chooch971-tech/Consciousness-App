@@ -11,7 +11,7 @@
       maxNums: Object.freeze(['xp', 'totalSessions', 'bestSeconds', 'bestAsanaSeconds', 'level'])
     }),
     presence_v3: Object.freeze({
-      arrays: Object.freeze(['history', 'weeklyScores']),
+      arrays: Object.freeze(['history', 'weeklyScores', 'handSessions']),
       maxNums: Object.freeze(['xp', 'totalSessions', 'streak', 'longestStreak', 'level']),
       // practicedDates/frozenDates aren't covered by maxNums (they're day-key
       // lists, not numbers) or arrays (mergeHistoryArrays dedups by an

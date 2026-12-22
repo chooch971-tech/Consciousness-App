@@ -16,7 +16,7 @@ function getJournalKey(date){
 
 var JOURNAL_EMPTY_ICON='<svg width="58" height="94" viewBox="0 0 80 130" xmlns="http://www.w3.org/2000/svg"><polygon points="40,3 54,14 40,25 26,14" fill="#9fd0ec" opacity=".55"/><polygon points="40,25 60,36 64,58 40,70 16,58 20,36" fill="#7fb8d8" opacity=".5"/><polygon points="40,70 64,58 56,88 40,100 24,88 16,58" fill="#6aa6c8" opacity=".42"/><polygon points="40,100 56,88 40,114" fill="#5e9ac0" opacity=".4"/><polygon points="40,100 24,88 40,114" fill="#5290b8" opacity=".32"/></svg>';
 
-var JOURNAL_CONC_ICONS={clock:'⊙',visualization:'◉',auditory:'◈',thought:'◌',asana:'✦',pore_breathing:'❂',soulmirror:'◆',autosuggestion:'✱',sense:'✺'};
+var JOURNAL_CONC_ICONS={clock:'⊙',visualization:'◉',auditory:'◈',thought:'◌',asana:'✦',pore_breathing:'❂',soulmirror:'◆',autosuggestion:'✱',sense:'✺','multi-sense':'◇',elements:'△'};
 
 function dateFromKey(k){var p=k.split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
 
@@ -37,6 +37,7 @@ function journalAllDayKeys(){
   var set={};
   (state.history||[]).forEach(function(h){if(h.date)set[getJournalKey(new Date(h.date))]=1;});
   (concState.history||[]).forEach(function(h){if(h.date)set[getJournalKey(new Date(h.date))]=1;});
+  handSessions().forEach(function(h){set[getJournalKey(new Date(h.date))]=1;});
   var journal=loadJournal();
   Object.keys(journal).forEach(function(k){
     if(/^\d{4}-\d{2}-\d{2}$/.test(k)){
@@ -51,21 +52,26 @@ function getSessionsForDay(dateKey){
   var arr=[];
   (state.history||[]).forEach(function(h){if(h.date&&getJournalKey(new Date(h.date))===dateKey)arr.push({type:'aw',data:h});});
   (concState.history||[]).forEach(function(h){if(h.date&&getJournalKey(new Date(h.date))===dateKey)arr.push({type:'conc',data:h});});
+  handSessions().forEach(function(h){if(getJournalKey(new Date(h.date))===dateKey)arr.push({type:'hand',data:h});});
   arr.sort(function(a,b){return new Date(a.data.date)-new Date(b.data.date);});
   return arr;
 }
 
 function journalSessionInfo(s){
   var h=s.data;
+  if(s.type==='hand'){
+    var hp=handPractice(h.practice)||{};
+    return {type:hp.kind==='concentration'?'conc':'aw',icon:hp.icon||'·',name:handTitle(h),val:fmtDuration(Math.round(h.durationSec/60)),sub:'logged by hand'+(h.notes?' · '+escHtml(h.notes):''),pb:false};
+  }
   if(s.type==='aw'){
     var name=h.mode==='vacancy'?'Vacancy of Mind':h.mode==='thought'?'Thought Observation':'Awareness';
     return {type:'aw',icon:'◎',name:name,val:fmtDuration(h.durationMin||0),sub:(h.score?parseFloat(h.score).toFixed(1)+'/5':''),pb:false};
   }
   var key=h.exercise==='asana'?'asana':h.exercise==='pore_breathing'?'pore_breathing':h.exercise==='autosuggestion'?'autosuggestion':(h.type||'clock');
   var senseModeName=key==='sense'&&typeof SENSE_MODE_DEFS!=='undefined'&&SENSE_MODE_DEFS[h.mode]?SENSE_MODE_DEFS[h.mode].label:'Feeling';
-  var name2=key==='asana'?'Asana':key==='pore_breathing'?'Pore Breathing':key==='autosuggestion'?'Autosuggestion':key==='visualization'?'Visualization':key==='auditory'?'Auditory':key==='thought'?'Thought Control':key==='sense'?('Senses · '+senseModeName):'Clock';
+  var name2=key==='asana'?'Asana':key==='pore_breathing'?'Pore Breathing':key==='autosuggestion'?'Autosuggestion':key==='visualization'?'Visualization':key==='auditory'?'Auditory':key==='thought'?'Thought Control':key==='sense'?('Senses · '+senseModeName):key==='multi-sense'?'Multi-Sense':key==='elements'?('Elemental Work · '+elElement(h.element).name):'Clock';
   var val2=key==='autosuggestion'?((h.taps||40)+' taps'):(key==='asana'||key==='pore_breathing')?fmtAsanaTime(h.seconds||0):fmtTimer(h.seconds||0);
-  var isBest=h.seconds&&concState.bestSeconds&&h.seconds>=concState.bestSeconds;
+  var isBest=key!=='elements'&&h.seconds&&concState.bestSeconds&&h.seconds>=concState.bestSeconds;
   var sub2=key==='sense'?((h.eyesMode==='open'?'Open eyes':'Closed eyes')+(h.cue?' · '+h.cue:'')):'';
   return {type:'conc',icon:(JOURNAL_CONC_ICONS[key]||'⊙'),name:name2,val:val2,sub:sub2,pb:isBest};
 }
@@ -73,10 +79,12 @@ function journalSessionInfo(s){
 function journalSessionSummary(sessions){
   if(!sessions.length)return '';
   var aw=sessions.filter(function(s){return s.type==='aw';}).length;
-  var conc=sessions.length-aw;
+  var hand=sessions.filter(function(s){return s.type==='hand';}).length;
+  var conc=sessions.length-aw-hand;
   var parts=[];
   if(aw)parts.push(aw+' awareness');
   if(conc)parts.push(conc+' concentration');
+  if(hand)parts.push(hand+' hand-logged');
   return parts.join(' · ')+(sessions.length===1?' session logged':' sessions logged');
 }
 
@@ -155,6 +163,7 @@ function journalDayStats(dateKey){
     xp+=(h.xpEarned||0);
     if(s.type==='aw')awMin+=(h.durationMin||0);
     if(s.type==='conc')concSec+=(h.seconds||0);
+    if(s.type==='hand')concSec+=h.durationSec;
   });
   var totalMin=awMin+Math.round(concSec/60);
   return {count:sessions.length,totalMin:totalMin,xp:xp,hasAw:sessions.some(function(s){return s.type==='aw';}),hasConc:sessions.some(function(s){return s.type==='conc';})};
@@ -186,7 +195,7 @@ function journalComputePRs(){
     if(sc>maxScore&&maxScore>0)setBest(awScore,k,sc);
     if(sc>maxScore)maxScore=sc;
   });
-  var conc=(concState.history||[]).filter(function(h){return h.date&&h.seconds;}).slice().sort(function(a,b){return new Date(a.date)-new Date(b.date);});
+  var conc=(concState.history||[]).filter(function(h){return h.date&&h.seconds&&h.type!=='elements';}).slice().sort(function(a,b){return new Date(a.date)-new Date(b.date);});
   var maxSec=0;
   conc.forEach(function(h){
     var k=getJournalKey(new Date(h.date)),s=h.seconds||0;
@@ -245,7 +254,11 @@ function renderJournal(){
     return;
   }
   var journal=loadJournal();
-  var writtenKeys=keys.filter(function(k){var e=journal[k]||{};return !!(e.title&&e.title.trim())||!!(e.note&&e.note.trim());});
+  // A hand-logged session was written down on purpose, so its day gets a card
+  // even without a note; in-app sessions alone still don't.
+  var handDays={};
+  handSessions().forEach(function(h){handDays[getJournalKey(new Date(h.date))]=1;});
+  var writtenKeys=keys.filter(function(k){var e=journal[k]||{};return !!handDays[k]|| !!(e.title&&e.title.trim())||!!(e.note&&e.note.trim());});
   if(!writtenKeys.length){
     container.innerHTML='<div class="jl-empty-state">'
       +'<div class="jl-empty-state__icon">'+JOURNAL_EMPTY_ICON+'</div>'
@@ -298,7 +311,7 @@ function openJournalEntry(dateKey){
   document.getElementById('journalBodyInput').value=entry.note||'';
   var hasWritten=!!(entry.title&&entry.title.trim())||!!(entry.note&&entry.note.trim());
   document.getElementById('journalEntryDelete').style.display=hasWritten?'flex':'none';
-  document.getElementById('journalEntryLog').innerHTML=hasWritten?journalProgressHTML(dateKey)+journalLogHTML(dateKey):'';
+  document.getElementById('journalEntryLog').innerHTML=(hasWritten||getSessionsForDay(dateKey).some(function(s){return s.type==='hand';}))?journalProgressHTML(dateKey)+journalLogHTML(dateKey):'';
   showScreen('journalEntryScreen');
   journalAutoGrow();
 }

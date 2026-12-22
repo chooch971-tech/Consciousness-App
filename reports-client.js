@@ -28,6 +28,7 @@ var REVIEW_PRACTICES = {
   autosuggestion: { label:'Autosuggestion', icon:'✱', color:'#c4a8d4', metric:'taps' },
   sense:          { label:'Senses', icon:'✺', color:'#e0a8c4', metric:'duration' },
   'all-angles':   { label:'All Angles', icon:'◇', color:'#8ab8e0', metric:'duration' },
+  elements:       { label:'Elemental Work', icon:'△', color:'#e8a888', metric:'duration' },
   'multi-sense':  { label:'Multi-Sense', icon:'◇', color:'#8ab8e0', metric:'duration' }
 };
 

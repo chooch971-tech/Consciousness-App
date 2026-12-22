@@ -2115,7 +2115,9 @@ function guideHistoryExerciseId(h) {
   if (h.exercise === 'pore_breathing') return 'pore';
   if (h.exercise === 'autosuggestion') return 'soulmirror';
   if (h.type === 'visualization') return 'visual';
-  if (h.type === 'all-angles' || h.type === 'multi-sense') return 'visual';
+  if (h.type === 'multi-sense') return 'multisense';
+  if (h.type === 'elements') return 'elements';
+  if (h.type === 'all-angles') return 'visual';
   if (h.type === 'auditory') return 'auditory';
   if (h.type === 'thought') return 'thought';
   return 'clock';
@@ -2133,6 +2135,9 @@ function guideExerciseStats() {
   // Pore Breathing has its own Star and path card, but intentionally does not
   // add another self-assessment row beside Soul Mirror.
   stats.pore = emptyStats();
+  // Step III exercises keep their own tally rather than feeding another's.
+  stats.multisense = emptyStats();
+  stats.elements = emptyStats();
   var history = (typeof concState !== 'undefined' && concState.history) ? concState.history : [];
   history.forEach(function(h) {
     var id = guideHistoryExerciseId(h);
@@ -3162,9 +3167,11 @@ function guideBuildAddedItem(exId, rounds) {
     return { id:'sense', name:'Senses', senseMode:senseLegacyMode, duration:senseDur, durationLabel:senseDur + ' min' + (rounds > 1 ? ' x2' : ''), done:senseSt.todaySec >= senseTarget, progress:'added · ' + (senseSt.count || 0) + ' recorded', tip:'Added by you. Imagine a feeling, smell, or taste as vividly as you can — accuracy matters more than intensity.', open:'sense', eyesMode:guidePathEyesMode('sense', 'closed'), added:true };
   }
   if (exId === 'multisense') {
-    var advSt = stats.visual || { count:0, todaySec:0 };
-    var advDur = 10;
-    return { id:exId, name:'Multi-Sense', duration:advDur, durationLabel:advDur + ' min' + (rounds > 1 ? ' x2' : ''), done:advSt.todaySec >= advDur * 60 * rounds, progress:'advanced · ' + (advSt.count || 0) + ' visual sessions', tip:'Added by you. Hold a full scene — sight, sound, texture, smell — completely in mind.', open:exId, added:true };
+    var multiToday = guideMultiSenseSessionsToday();
+    return { id:exId, name:'Multi-Sense', duration:null, durationLabel:'Scene practice', rounds:rounds, done:multiToday >= rounds, todayCount:multiToday, progress:'added · ' + stats.multisense.count + ' recorded', tip:'Added by you. Watch and listen, then hold sight and sound together.', open:exId, added:true };
+  }
+  if (exId === 'elements') {
+    return { id:exId, name:'Elemental Work', duration:null, durationLabel:'Breath practice', rounds:1, done:stats.elements.todayCount >= 1, todayCount:stats.elements.todayCount, progress:'added · ' + stats.elements.count + ' recorded', tip:'Added by you. Breathe one element in, then release it entirely.', open:exId, added:true };
   }
   if (exId === 'soulmirror') {
     return { id:'soulmirror', name:'Soul Mirror', duration:null, durationLabel:'Reflection', done:(function(){ var sm = loadSoulMirror(); return !!(sm._lastEditDate && sm._lastEditDate === guideLocalDayKey()); })(), progress:'', tip:'Added by you. Open the mirror and make one honest edit — add a trait, revise one, or write a note.', open:'soulmirror', added:true };
@@ -3237,6 +3244,9 @@ function guidePathAddableExercises() {
   });
   // Pore Breathing — addable any time it isn't already on the path.
   if (!present['pore']) addable.push({ id: 'pore' });
+  // Step III, offered to anyone (the menu warns that they are advanced).
+  if (!present['multisense']) addable.push({ id: 'multisense' });
+  if (!present['elements']) addable.push({ id: 'elements' });
   return addable;
 }
 
@@ -3300,7 +3310,7 @@ function renderGuidePlan(mode, skipScroll) {
   renderGuideCadenceControl();
 
   // Exercise icons by type
-  var exIcon = { clock:'⊙', visual:'◉', auditory:'◈', sense:'✺', multisense:'◇', thought:'◌', observation:'◌', focus:'◌', vacancy:'◌', asana:'✦', soulmirror:'◆', pore:'≋' };
+  var exIcon = { clock:'⊙', visual:'◉', auditory:'◈', sense:'✺', multisense:'◇', elements:'△', thought:'◌', observation:'◌', focus:'◌', vacancy:'◌', asana:'✦', soulmirror:'◆', pore:'≋' };
 
   var doneCount = items.filter(function(i){ return i.done; }).length;
   var totalCount = items.length;
@@ -3327,6 +3337,7 @@ function renderGuidePlan(mode, skipScroll) {
       : item.id === 'visual'   ? '#8ab8e0'
       : item.id === 'auditory' ? '#8eccc0'
       : item.id === 'multisense' ? '#d4c88e'
+      : item.id === 'elements' ? '#e8a888'
       : _isTC(item.id) ? '#98b4cc'
       : item.id === 'asana'    ? '#d49898'
       : item.id === 'pore'     ? '#8ecce0'

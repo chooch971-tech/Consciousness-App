@@ -694,11 +694,16 @@ function renderPrayerHistory() {
   var list = document.getElementById('prayerHistoryList');
   if (!list) return;
   var hist = (prayerState.history || []);
-  if (!hist.length) {
+  var rows = hist.map(function(h, idx) { return { h: h, idx: idx }; })
+    .concat(handSessions('prayer').map(function(h) { return { h: h, idx: -1 }; }))
+    .sort(function(a, b) { return new Date(b.h.date) - new Date(a.h.date); });
+  if (!rows.length) {
     list.innerHTML = '<div class="history-empty">No prayers recorded yet.</div>';
     return;
   }
-  list.innerHTML = hist.map(function(h, idx) {
+  list.innerHTML = rows.map(function(row) {
+    var h = row.h, idx = row.idx;
+    if (h.manual) return handHistoryItemHtml(h, true);
     var d = new Date(h.date);
     var dateStr = d.toLocaleDateString('en-US', { month:'short', day:'numeric', weekday:'short' });
     var timeStr = d.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' });

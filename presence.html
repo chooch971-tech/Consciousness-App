@@ -3907,17 +3907,14 @@ body.omnia-tier-crown .omnia-diadem { display:block; }
 .in-skip { display:block; margin:10px auto 0; background:none; border:none; color:var(--muted); font-family:'DM Mono',monospace; font-size:0.5625rem; letter-spacing:.14em; text-transform:uppercase; cursor:pointer; padding:8px; }
 .so-share-btn { display:block; width:100%; margin:-4px 0 14px; padding:10px; border-radius:10px; border:1px solid rgba(255,255,255,.09); background:rgba(255,255,255,.04); color:var(--muted); font-family:'DM Mono',monospace; font-size:0.5625rem; letter-spacing:.18em; text-transform:uppercase; cursor:pointer; }
 .sc-card-preview { display:block; width:72%; max-width:300px; margin:18px auto 0; border-radius:12px; border:1px solid rgba(255,255,255,.08); }
-.conc-step-row { display:flex; gap:3px; padding:0 0 10px; overflow-x:auto; scrollbar-width:none; -ms-overflow-style:none; }
-.conc-step-row::-webkit-scrollbar { display:none; }
-.conc-step-tab { flex:1 1 0; min-width:0; padding:8px 0; border-radius:7px; border:1px solid var(--border); background:none; color:var(--muted); font-family:'Cormorant Garamond',serif; font-size:0.875rem; cursor:pointer; white-space:nowrap; transition:background .15s, color .15s, border-color .15s; }
-.conc-step-tab.active { color:#f4d2a4; border-color:rgba(212,149,110,.6); background:rgba(212,149,110,.12); }
-.conc-step-tab.reached:not(.active) { color:#d4b08e; }
-#concStepGrids { display:flex; align-items:flex-start; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; scrollbar-width:none; -ms-overflow-style:none; overscroll-behavior-x:contain; transition:height .25s ease; }
-#concStepGrids::-webkit-scrollbar { display:none; }
-.conc-step-grid { flex:0 0 100%; min-width:0; box-sizing:border-box; scroll-snap-align:start; scroll-snap-stop:always; }
-.conc-step-hint { font-family:'DM Mono',monospace; font-size:0.5rem; letter-spacing:.14em; text-transform:uppercase; color:rgba(255,255,255,.25); }
-.conc-step-head { display:flex; align-items:center; justify-content:space-between; padding:0 2px 14px; }
-.conc-step-name { font-family:'DM Mono',monospace; font-size:0.5625rem; letter-spacing:.18em; text-transform:uppercase; color:var(--muted); }
+.conc-step-row { position:relative; height:3.25rem; overflow:hidden; -webkit-mask-image:linear-gradient(90deg,transparent,#000 28%,#000 72%,transparent); mask-image:linear-gradient(90deg,transparent,#000 28%,#000 72%,transparent); }
+.conc-step-rail { position:absolute; left:50%; top:0; height:100%; display:flex; will-change:transform; }
+.conc-step-tab { flex:none; width:5rem; padding:0; border:none; background:none; color:#f4d2a4; font-family:'Cormorant Garamond',serif; font-size:2rem; font-weight:300; line-height:1; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.conc-step-head { text-align:center; padding:0 0 16px; }
+.conc-step-name { font-family:'DM Mono',monospace; font-size:0.5625rem; letter-spacing:.18em; text-transform:uppercase; color:#d4b08e; }
+#concStepGrids { overflow:hidden; touch-action:pan-y; transition:height .25s ease; }
+.conc-step-track { display:flex; align-items:flex-start; gap:16px; will-change:transform; }
+.conc-step-grid { flex:0 0 100%; min-width:0; box-sizing:border-box; }
 .el-setup { --el-color:#e0603a; display:flex; flex-direction:column; gap:13px; }
 .el-kicker { font-family:'DM Mono',monospace; font-size:0.5rem; letter-spacing:.2em; text-transform:uppercase; color:rgba(var(--el-rgb),.85); }
 .el-tabs { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; }
@@ -3961,6 +3958,12 @@ body.omnia-tier-crown .omnia-diadem { display:block; }
 .el-rate button { padding:13px; border-radius:10px; border:1px solid rgba(var(--el-rgb),.35); background:rgba(var(--el-rgb),.06); color:#efe6d6; font-family:'DM Mono',monospace; font-size:0.625rem; letter-spacing:.08em; cursor:pointer; }
 .vis-video-tile { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; box-sizing:border-box; padding:10px; border-radius:10px; border:1px solid rgba(212,184,110,.28); background:rgba(212,184,110,.06); color:#e8cf8a; text-align:center; }
 .vis-video-tile__soon { font-family:'DM Mono',monospace; font-size:0.5rem; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); }
+.hl-open { margin-left:auto; padding:9px 12px; border-radius:9px; border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.05); color:rgba(221,216,206,.85); font-family:'DM Mono',monospace; font-size:0.5625rem; letter-spacing:.1em; text-transform:uppercase; cursor:pointer; }
+.hl-row { display:flex; align-items:center; justify-content:space-between; margin-top:6px; }
+.hl-row .in-label { margin:12px 0; }
+.hl-num { width:84px; box-sizing:border-box; padding:9px 10px; border-radius:8px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.03); color:#e8e2d6; font-family:'DM Mono',monospace; font-size:1rem; text-align:center; color-scheme:dark; }
+.hl-time { width:128px; }
+.hl-tag { font-family:'DM Mono',monospace; font-size:0.5rem; letter-spacing:.12em; text-transform:uppercase; color:#9ed8c4; }
 .pb-banner { margin:12px 0 4px; padding:12px 16px 10px; background:rgba(142,204,224,.07); border:1px solid rgba(142,204,224,.22); border-radius:10px; text-align:center; }
 .pb-banner--record { background:rgba(216,184,106,.12); border-color:rgba(216,184,106,.45); animation:pbGlow 2.4s ease-out 1; }
 .pb-kicker { font-size:0.5625rem; letter-spacing:.14em; text-transform:uppercase; color:#d4b064; margin-bottom:6px; }
@@ -7753,6 +7756,7 @@ body:not(.tut-live) #tutCorgi {
       <div style="padding-bottom:calc(80px + env(safe-area-inset-bottom));" id="concScrollArea">
         <!-- Step view: Bardon's Steps I–X, each with its own exercises -->
         <div class="conc-step-row" id="concStepRow" role="tablist" aria-label="Bardon Steps">
+          <div class="conc-step-rail" id="concStepRail">
           <button class="conc-step-tab active" role="tab" data-step="1" aria-label="Step I">I</button>
           <button class="conc-step-tab" role="tab" data-step="2" aria-label="Step II">II</button>
           <button class="conc-step-tab" role="tab" data-step="3" aria-label="Step III">III</button>
@@ -7763,9 +7767,11 @@ body:not(.tut-live) #tutCorgi {
           <button class="conc-step-tab" role="tab" data-step="8" aria-label="Step VIII">VIII</button>
           <button class="conc-step-tab" role="tab" data-step="9" aria-label="Step IX">IX</button>
           <button class="conc-step-tab" role="tab" data-step="10" aria-label="Step X">X</button>
+          </div>
         </div>
-        <div class="conc-step-head"><span class="conc-step-name" id="concStepName">Step I</span><span class="conc-step-hint" id="concStepHint">swipe ⟷</span></div>
+        <div class="conc-step-head"><span class="conc-step-name" id="concStepName">Step I</span></div>
         <div id="concStepGrids">
+        <div class="conc-step-track" id="concStepTrack">
         <div class="conc-step-grid" data-step="1">
           <div class="exercise-grid" id="exerciseGrid">
             <div class="exercise-card" data-exercise="clock" style="--conc-card-accent:#e07c3a; border-color:rgba(224,124,58,.55); background:rgba(224,124,58,.08);">
@@ -7895,6 +7901,7 @@ body:not(.tut-live) #tutCorgi {
               <div class="exercise-card-desc">Step X exercises are being written.</div>
             </div>
           </div>
+        </div>
         </div>
         </div>
 
@@ -9328,6 +9335,7 @@ body:not(.tut-live) #tutCorgi {
     <div style="padding:var(--safe-top) 24px 12px; display:flex; justify-content:flex-start; gap:14px; align-items:center; flex-shrink:0;">
       <button class="history-back" id="journalBack" style="color:rgba(255,255,255,.5);">← back</button>
       <div style="font-family:Cormorant Garamond,serif; font-size:2.125rem; font-weight:400; color:#ffffff; letter-spacing:-.01em;">Journal</div>
+      <button class="hl-open" id="journalLogBtn" type="button">Log a session</button>
     </div>
     <div id="journalContent" style="flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding-bottom:max(env(safe-area-inset-bottom),20px);"></div>
     <button class="jl-fab" id="journalFab" aria-label="New entry">+</button>
@@ -11660,6 +11668,7 @@ function openSoulMirrorTutorial(){
 <script src="vigil-client.js"></script>
 <script src="intention-client.js"></script>
 <script src="share-card-client.js"></script>
+<script src="hand-log-client.js"></script>
 <script src="elements-client.js"></script>
 <script src="streak-client.js"></script>
 <script src="omnia-companion-client.js"></script>

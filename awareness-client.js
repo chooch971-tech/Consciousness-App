@@ -442,6 +442,9 @@ const DEFAULT_STATE = {
   practicedDates: [],        // array of 'YYYY-MM-DD' strings
   frozenDates: [],           // days a freeze covered (keep the chain unbroken)
   rekindleMonths: [],        // 'YYYY-MM' months whose one rekindle was used
+  handSessions: [],          // practice logged by hand (hand-log-client.js); never read by rewards
+  brokenRun: null,           // milestone run a break reset, in case a hand log shows it never broke
+  lastFreezeSpend: null,     // {dates} a freeze last covered, refundable by a hand log
   rekindle: null,            // pending same-day offer to relight a just-broken streak
   streakCalendarStartDate: null, // earliest reachable month in the streak calendar
   streakStartDate: null,     // 'YYYY-MM-DD' of current streak's day 1
@@ -957,6 +960,7 @@ function rekindleOnSession() {
   state.streakFreezes = r.freezes;
   state.endedStreakInfo = null;
   state.rekindle = null;
+  state.brokenRun = null;
   syncStreakFromCalendar();
   window._pendingRekindle = { rekindled: true, days: state.streak, prevDays: r.prevDays };
   saveState();
@@ -998,6 +1002,7 @@ function checkStreakStatus() {
         eventKey: 'freeze:' + missedDates.join('|')
       };
       state.frozenPromptShown = false;
+      state.lastFreezeSpend = { dates: missedDates.slice() };
     } else {
       // Not enough freezes to save the streak — break it, but DON'T waste the
       // freezes you did have (they carry into the next streak). Stash the miss/
@@ -1007,6 +1012,13 @@ function checkStreakStatus() {
       // Captured before the milestone run is reset below, so a rekindle can
       // restore it instead of paying the same milestones a second time.
       state.rekindle = rekindleOffer(prevStreak, missedDates, presenceDayKey(), available);
+      state.brokenRun = {
+        dates: missedDates.slice(),
+        freezes: available,
+        runKey: state.streakMilestoneRunKey || null,
+        awarded: (state.streakMilestonesAwarded || []).slice(),
+        goalBase: state.streakGoalBaseDays || 0
+      };
       state.streakGoalBaseDays = 0;
       state.streakMilestoneRunKey = null;
       state.streakMilestonesAwarded = [];
@@ -2173,7 +2185,11 @@ function dateGroupLabel(d) {
 
 function renderHistory() {
   var list = document.getElementById('historyList');
-  if (!state.history.length) {
+  // Hand logs carry no index: they are shown here but not part of the history.
+  var rows = state.history.map(function(h, idx) { return { h: h, idx: idx }; })
+    .concat(handSessions('awareness').map(function(h) { return { h: h, idx: -1 }; }))
+    .sort(function(a, b) { return new Date(b.h.date) - new Date(a.h.date); });
+  if (!rows.length) {
     list.innerHTML = '<div class="history-empty">No sessions yet.<br>Begin your practice.</div>';
     return;
   }
@@ -2181,7 +2197,8 @@ function renderHistory() {
   // Group by calendar date
   var groups = []; // [{label, entries:[{h,idx}]}]
   var groupMap = {};
-  state.history.forEach(function(h, idx) {
+  rows.forEach(function(row) {
+    var h = row.h, idx = row.idx;
     var d = new Date(h.date);
     var key = new Date(d); key.setHours(0,0,0,0);
     var keyStr = key.getTime().toString();
@@ -2196,6 +2213,7 @@ function renderHistory() {
   list.innerHTML = groups.map(function(group) {
     var itemsHtml = group.entries.map(function(e) {
       var h = e.h; var idx = e.idx;
+      if (h.manual) return handHistoryItemHtml(h);
       var d = new Date(h.date);
       var timeStr = d.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' });
       var durStr = h.durationMin + ' min' + (h.targetMin && h.targetMin !== h.durationMin ? ' (target: ' + h.targetMin + ')' : '');

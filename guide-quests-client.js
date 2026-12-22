@@ -810,8 +810,8 @@ function renderPathQuests() {
   var awarenessDone = awarenessMinutes >= awarenessTarget, awarenessClaimed = !!q.awareness.claimed;
   var awarenessReward = pathQuestReward('awareness');
 
-  var exIcon = { clock:'⊙', visual:'◉', auditory:'◈', sense:'✺', feeling:'✺', smell:'✺', taste:'✺', multisense:'◇', thought:'◌', observation:'◌', focus:'◌', vacancy:'◌', asana:'✦', soulmirror:'◆', pore:'≋' };
-  var exColor = { clock:'#d4b08e', visual:'#8ab8e0', auditory:'#8eccc0', sense:'#e0a8c4', feeling:'#e0a8c4', smell:'#e0a8c4', taste:'#e0a8c4', multisense:'#d4c88e', thought:'#98b4cc', observation:'#98b4cc', focus:'#98b4cc', vacancy:'#98b4cc', asana:'#d49898', soulmirror:'#c4a8d4', pore:'#8ecce0' };
+  var exIcon = { clock:'⊙', visual:'◉', auditory:'◈', sense:'✺', feeling:'✺', smell:'✺', taste:'✺', multisense:'◇', elements:'△', thought:'◌', observation:'◌', focus:'◌', vacancy:'◌', asana:'✦', soulmirror:'◆', pore:'≋' };
+  var exColor = { clock:'#d4b08e', visual:'#8ab8e0', auditory:'#8eccc0', sense:'#e0a8c4', feeling:'#e0a8c4', smell:'#e0a8c4', taste:'#e0a8c4', multisense:'#d4c88e', elements:'#e8a888', thought:'#98b4cc', observation:'#98b4cc', focus:'#98b4cc', vacancy:'#98b4cc', asana:'#d49898', soulmirror:'#c4a8d4', pore:'#8ecce0' };
   var pathView = guideState._pathView === 'progress' ? 'progress' : 'exercises';
   var progressCards = typeof guideProgressOverview === 'function' ? guideProgressOverview() : [];
 
@@ -1418,7 +1418,7 @@ function renderPathQuests() {
 (function() {
   var menu = document.getElementById('pqAddMenu');
   if (!menu) return;
-  var ADD_NAMES = { clock:'Clock', visual:'Visualization', auditory:'Auditory', sense:'Senses', feeling:'Feeling', smell:'Smell', taste:'Taste', thought:'Thought Control', asana:'Asana', soulmirror:'Soul Mirror', pore:'Pore Breathing', observation:'Thought Observation', focus:'Thought Focus', vacancy:'Vacancy of Mind', multisense:'Multi-Sense' };
+  var ADD_NAMES = { clock:'Clock', visual:'Visualization', auditory:'Auditory', sense:'Senses', feeling:'Feeling', smell:'Smell', taste:'Taste', thought:'Thought Control', asana:'Asana', soulmirror:'Soul Mirror', pore:'Pore Breathing', observation:'Thought Observation', focus:'Thought Focus', vacancy:'Vacancy of Mind', multisense:'Multi-Sense', elements:'Elemental Work' };
   var ADD_ICONS = {
     clock:       { icon:'&#9200;',   color:'#d4b08e' },
     visual:      { icon:'&#128065;', color:'#8ab8e0' },
@@ -1434,7 +1434,8 @@ function renderPathQuests() {
     asana:       { icon:'&#129485;', color:'#d49898' },
     soulmirror:  { icon:'&#128290;', color:'#c4a8d4' },
     pore:        { icon:'&#8779;',   color:'#8ecce0' },
-    multisense:  { icon:'&#127925;', color:'#d4c88e' }
+    multisense:  { icon:'&#127925;', color:'#d4c88e' },
+    elements:    { icon:'&#9651;',   color:'#e8a888' }
   };
 
   // Thought Control trains through several distinct forms. Keep those under
@@ -1528,7 +1529,7 @@ function renderPathQuests() {
       );
       return;
     }
-    if (exId === 'multisense') {
+    if (exId === 'multisense' || exId === 'elements') {
       showConfirm(
         'Advanced exercise',
         'WARNING: These exercises can only be properly performed with months of preparation with the Beginner exercises. Proceed anyway?',

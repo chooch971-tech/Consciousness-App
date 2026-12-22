@@ -417,11 +417,8 @@ function renderConcHome() {
     concBannerSymbol.innerHTML = renderSymbolSVG(bGroup.id, 'rgba(255,200,140,.75)', 16);
   }
   if (typeof renderAkashaBoostBadge === 'function') renderAkashaBoostBadge();
-  // Keep the Step row's "reached" marks in step with Omnia.
-  if (typeof selectConcStep === 'function') {
-    var _activeStep = document.querySelector('#concStepRow .conc-step-tab.active');
-    selectConcStep(_activeStep ? _activeStep.dataset.step : concDefaultStep(), false);
-  }
+  // The pager can only be measured while visible, so size it on each showing.
+  if (typeof selectConcStep === 'function') selectConcStep(_concStepShown, false);
   var concXPHint = document.getElementById('concXPHint');
   if (concXPHint) {
     if (concState.level >= 777) {
@@ -958,7 +955,10 @@ function renderConcHistory() {
       })
     : concHistoryFilter === 'thought'
     ? allHistory.map(function(h, i) { return { h: h, i: i }; }).filter(function(x) { return x.h.type === 'thought'; })
-    : allHistory.map(function(h, i) { return { h: h, i: i }; });
+    : allHistory.map(function(h, i) { return { h: h, i: i }; })
+        // Hand logs are shown here but are not part of the scored history.
+        .concat(handSessions('concentration').map(function(h) { return { h: h, i: -1 }; }))
+        .sort(function(a, b) { return new Date(b.h.date) - new Date(a.h.date); });
   if (!filtered.length) {
     var emptyMsg = concHistoryFilter === 'clock' ? 'No clock sessions yet.' : concHistoryFilter === 'thought' ? 'No thought control sessions yet.' : 'No concentration sessions yet.';
     list.innerHTML = '<div class="history-empty">' + emptyMsg + '</div>';
@@ -990,6 +990,7 @@ function renderConcHistory() {
   list.innerHTML = summaryHtml + groups.map(function(group) {
     var itemsHtml = group.entries.map(function(entry) {
       var h = entry.h; var idx = entry.i;
+      if (h.manual) return handHistoryItemHtml(h);
       var d = new Date(h.date);
       var timeStr = d.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' });
       var notesHtml = h.notes ? '<div class="history-notes">' + escHtml(h.notes) + '</div>' : '';
@@ -1002,9 +1003,13 @@ function renderConcHistory() {
         : h.type === 'visualization' ? (h.object ? escHtml(h.object) : 'Visualization')
         : h.type === 'auditory' ? (h.object ? escHtml(h.object) : 'Auditory')
         : h.type === 'thought' ? (h.object ? escHtml(h.object) : 'Thought Control')
+        : h.type === 'multi-sense' ? 'Multi-Sense' + (h.object ? ' · ' + escHtml(h.object) : '')
+        : h.type === 'elements' ? 'Elemental Work · ' + escHtml(elElement(h.element).name)
         : 'Clock';
       var holdStr = h.exercise === 'autosuggestion'
         ? ((h.taps || 40) + ' taps')
+        : h.type === 'elements' ? ((h.breaths || 0) + ' breaths')
+        : (h.type === 'multi-sense' && !h.seconds) ? 'scene held'
         : (h.exercise === 'asana' || h.exercise === 'sense')
         ? (Math.floor(h.seconds/60) + ':' + (h.seconds%60 < 10 ? '0' : '') + (h.seconds%60))
         : h.seconds + 's';

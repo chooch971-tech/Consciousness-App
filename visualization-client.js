@@ -2236,7 +2236,7 @@ function discardSession(type, _c) {
 
 // ── Step view ──────────────────────────────────────────
 // The Concentration exercises are grouped by Bardon's Steps. Every Step is
-// open to practice; the row only marks which ones Omnia has reached. The
+// open to practice. The
 // Step last viewed is remembered, and a first visit opens on Omnia's own
 // Step (or the last one that has exercises yet).
 var CONC_STEP_KEY = 'presence_conc_step';
@@ -2251,20 +2251,42 @@ function concDefaultStep() {
   return Math.max(1, Math.min(reached, CONC_STEPS_WITH_EXERCISES));
 }
 
-// The Steps are pages of one horizontal pager: swipe between neighbouring
-// Steps, or tap a numeral to jump. The pager's height follows the page on
-// screen, so a short Step doesn't leave the tallest one's empty space below.
+// The Steps are pages of one pager. The gesture is handled here rather than by
+// native scroll-snap, which on iOS could stall between two pages. One number,
+// _concPos (0 = Step I, 1.5 = halfway from II to III), places both the pages
+// and the numerals, so the numeral lights up in step with the finger.
+var CONC_STEP_COUNT = 10;
+var _concPos = 0;
+var _concAnim = null;
+var _concStepShown = 1;
+
 function concStepPages() {
   return Array.prototype.slice.call(document.querySelectorAll('#concStepGrids .conc-step-grid'));
 }
 
+function concPlace(pos) {
+  _concPos = pos;
+  var track = document.getElementById('concStepTrack');
+  var rail = document.getElementById('concStepRail');
+  if (track) track.style.transform = 'translate3d(calc(' + (-pos) + ' * (100% + 16px)),0,0)';
+  if (rail) rail.style.transform = 'translate3d(calc(' + (-(pos + 0.5)) + ' * 5rem),0,0)';
+  document.querySelectorAll('#concStepRow .conc-step-tab').forEach(function(btn, i) {
+    var d = Math.abs(i - pos);
+    // Only the current Step and its two neighbours are ever visible.
+    btn.style.opacity = d >= 1.6 ? 0 : Math.max(0.22, 1 - d * 0.78);
+    btn.style.transform = 'scale(' + (1 - Math.min(1, d) * 0.42).toFixed(3) + ')';
+    btn.style.pointerEvents = d >= 1.6 ? 'none' : '';
+  });
+  var step = Math.max(1, Math.min(CONC_STEP_COUNT, Math.round(pos) + 1));
+  concMarkStep(step);
+}
+
 function concMarkStep(step) {
-  var reached = (typeof omniaState !== 'undefined' && omniaState && omniaState.bardonStep) || 1;
+  _concStepShown = step;
   document.querySelectorAll('#concStepRow .conc-step-tab').forEach(function(btn) {
-    var n = Number(btn.dataset.step);
-    btn.classList.toggle('active', n === step);
-    btn.classList.toggle('reached', n <= reached);
-    btn.setAttribute('aria-selected', n === step ? 'true' : 'false');
+    var on = Number(btn.dataset.step) === step;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
   });
   var nameEl = document.getElementById('concStepName');
   if (nameEl) {
@@ -2272,42 +2294,105 @@ function concMarkStep(step) {
       ? OMNIA_BARDON_STEPS.find(function(s) { return s.step === step; }) : null;
     nameEl.textContent = def ? def.name : 'Step ' + step;
   }
-  var pager = document.getElementById('concStepGrids');
-  var page = concStepPages()[step - 1];
-  if (pager && page && page.offsetHeight) pager.style.height = page.offsetHeight + 'px';
 }
 
-var _concStepShown = 1;
+// The pager is as tall as the pages in view: one at rest, neighbours included
+// while moving so a taller page is not cropped as it slides in.
+function concFitHeight(from, to) {
+  var pager = document.getElementById('concStepGrids');
+  var tallest = concStepPages().slice(Math.max(0, from), to + 1).reduce(function(h, page) {
+    return Math.max(h, page.offsetHeight);
+  }, 0);
+  if (pager && tallest) pager.style.height = tallest + 'px';
+}
+
 function selectConcStep(step, remember, smooth) {
-  step = Math.max(1, Math.min(10, Number(step) || 1));
-  _concStepShown = step;
-  concMarkStep(step);
-  var pager = document.getElementById('concStepGrids');
-  if (pager && pager.clientWidth) {
-    pager.scrollTo({ left: (step - 1) * pager.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
-  }
+  step = Math.max(1, Math.min(CONC_STEP_COUNT, Number(step) || 1));
   if (remember) { try { localStorage.setItem(CONC_STEP_KEY, String(step)); } catch (e) {} }
+  cancelAnimationFrame(_concAnim);
+  _concAnim = null;
+  var target = step - 1;
+  var from = _concPos;
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!smooth || reduce || from === target) {
+    concPlace(target);
+    concFitHeight(target, target);
+    return;
+  }
+  concFitHeight(Math.floor(Math.min(from, target)), Math.ceil(Math.max(from, target)));
+  var t0 = null;
+  function frame(ts) {
+    if (t0 === null) t0 = ts;
+    var k = Math.min(1, (ts - t0) / 280);
+    concPlace(k === 1 ? target : from + (target - from) * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) { _concAnim = requestAnimationFrame(frame); return; }
+    _concAnim = null;
+    concFitHeight(target, target);
+  }
+  _concAnim = requestAnimationFrame(frame);
 }
 
-document.getElementById('concStepRow').addEventListener('click', function(e) {
-  var btn = e.target.closest('.conc-step-tab');
-  if (btn) selectConcStep(btn.dataset.step, true, true);
-});
+// Pure: where a released swipe lands. A quick flick turns one page; otherwise
+// the nearest page wins. Never more than one page from where it began.
+function concSwipeTarget(startPos, pos, velocity) {
+  var target = Math.abs(velocity) > 0.2 ? Math.round(startPos) + (velocity < 0 ? 1 : -1) : Math.round(pos);
+  target = Math.max(Math.round(startPos) - 1, Math.min(Math.round(startPos) + 1, target));
+  return Math.max(0, Math.min(CONC_STEP_COUNT - 1, target));
+}
 
-// Follow the swipe: once the pager settles on a page, that Step is the one
-// shown and remembered.
 (function() {
   var pager = document.getElementById('concStepGrids');
-  var settle = null;
-  pager.addEventListener('scroll', function() {
-    if (!pager.clientWidth) return;
-    var step = Math.round(pager.scrollLeft / pager.clientWidth) + 1;
-    if (step !== _concStepShown) { _concStepShown = step; concMarkStep(step); }
-    clearTimeout(settle);
-    settle = setTimeout(function() {
-      try { localStorage.setItem(CONC_STEP_KEY, String(_concStepShown)); } catch (e) {}
-    }, 160);
-  }, { passive: true });
+  var row = document.getElementById('concStepRow');
+  row.addEventListener('click', function(e) {
+    var btn = e.target.closest('.conc-step-tab');
+    if (btn) selectConcStep(btn.dataset.step, true, true);
+  });
+
+  var drag = null;
+  var swallowClick = false;
+  pager.addEventListener('pointerdown', function(e) {
+    swallowClick = false;
+    if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, start: _concPos, on: false, trail: [{ x: e.clientX, t: e.timeStamp }] };
+  });
+  pager.addEventListener('pointermove', function(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.on) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dy) > Math.abs(dx)) { drag = null; return; } // a vertical scroll
+      drag.on = true;
+      drag.x = e.clientX; dx = 0;
+      cancelAnimationFrame(_concAnim); _concAnim = null;
+      drag.start = _concPos;
+      try { pager.setPointerCapture(e.pointerId); } catch (err) {}
+      concFitHeight(Math.floor(_concPos) - 1, Math.ceil(_concPos) + 1);
+    }
+    drag.trail.push({ x: e.clientX, t: e.timeStamp });
+    if (drag.trail.length > 30) drag.trail.shift();
+    var pos = drag.start - dx / (pager.clientWidth + 16);
+    var max = CONC_STEP_COUNT - 1;
+    if (pos < 0) pos *= 0.3; else if (pos > max) pos = max + (pos - max) * 0.3;
+    concPlace(pos);
+  });
+  function release(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var d = drag;
+    drag = null;
+    if (!d.on) return;
+    swallowClick = true;
+    // Speed over the last 100ms; a finger that paused before lifting reads as 0.
+    var recent = d.trail.filter(function(s) { return e.timeStamp - s.t <= 100; });
+    var first = recent[0], last = recent[recent.length - 1];
+    var v = recent.length > 1 && last.t > first.t ? (last.x - first.x) / (last.t - first.t) : 0;
+    selectConcStep(concSwipeTarget(d.start, _concPos, v) + 1, true, true);
+  }
+  pager.addEventListener('pointerup', release);
+  pager.addEventListener('pointercancel', release);
+  // A swipe that ends on a card must not open it.
+  pager.addEventListener('click', function(e) {
+    if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); }
+  }, true);
 })();
 
 // Omnia's Step data loads after this file, so pick the opening Step once the
