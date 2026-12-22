@@ -66,8 +66,9 @@ test('autonomous Current progression has diminishing percentage returns', () => 
   // The deep comparison has to sit inside the top band, which means the
   // generator must actually be at that tier.
   economy.omniaState.genTiers = { current: 3, gen2: 3, gen3: 3 };
-  const deepGain = economy.omniaGeneratorContributionCurve(80, 0)
-    / economy.omniaGeneratorContributionCurve(79, 0) - 1;
+  // Levels 78 to 79: 80 is a milestone, whose jump is meant to stand out.
+  const deepGain = economy.omniaGeneratorContributionCurve(79, 0)
+    / economy.omniaGeneratorContributionCurve(78, 0) - 1;
 
   // Each mastery band spans 20 levels rather than the whole 80, so a late level
   // inside a band is a ~5% step rather than ~1%. The curve still flattens hard
@@ -168,8 +169,9 @@ test('autonomous production has useful early payback and bounded unboosted outpu
   economy.omniaState.upgrades.current = 80;
   economy.omniaState.upgrades.gen2 = 80;
   economy.omniaState.upgrades.gen3 = 80;
-  const maxHourly = economy.omniaRatePerHour();
-  assert.ok(maxHourly > 3_500 && maxHourly < 4_000);
+  // Full power, before the practice charge. Milestones add 20% at a band's top.
+  const maxHourly = Object.values(economy.omniaPumpRatesPerHour()).reduce((a, b) => a + b, 0);
+  assert.ok(maxHourly > 4_200 && maxHourly < 4_600);
 });
 
 test('reservoir capacity depends only on Deep Vessel and its mastery', () => {
@@ -236,4 +238,20 @@ test('wallet is unlimited while generator reservoirs retain finite caps', () => 
   assert.doesNotMatch(engineClient, /Wallet full|Math\.min\(amount,\s*room\)/);
   assert.match(engineClient, /function\s+omniaPumpReservoirCap\s*\(/);
   assert.match(presence, /id="omniaApotheosis"/);
+});
+
+test('every fifth level is a milestone, matching the approved output table', () => {
+  const economy = createEconomyContext();
+  const at = lvl => Math.round(economy.omniaGeneratorContributionCurve(lvl, 0) * 100) / 100;
+  assert.deepEqual([4, 5, 10, 15, 20].map(at), [58, 73.5, 143, 218.5, 300]);
+  // The last level of a band repays itself in about 44 days instead of 95.
+  economy._pumpOfUpgrade = () => ({ attune:'attunement' });
+  economy.omniaState.upgrades.current = 19;
+  economy.omniaState.upgrades.attunement = 20;
+  const gain = economy.omniaGeneratorContributionCurve(20, 0) - economy.omniaGeneratorContributionCurve(19, 0);
+  const days = economy.omniaUpgradeCost({ id:'current', base:520, step:260 }) / gain / 24;
+  assert.ok(days > 40 && days < 48, String(days));
+  // They start over with each tier.
+  economy.omniaState.genTiers = { current:1 };
+  assert.equal(at(21), 55);
 });

@@ -33,6 +33,9 @@ test('account deletion removes cloud, social, report, message, and notification 
   [
     'syncDataCollection.deleteMany',
     'beaconsCollection.deleteMany',
+    'sittingCollection.deleteMany',
+    'vigilsCollection.deleteMany',
+    'chargesCollection.deleteMany',
     'friendsCollection.deleteMany',
     'followsCollection.deleteMany',
     'blocksCollection.deleteMany',

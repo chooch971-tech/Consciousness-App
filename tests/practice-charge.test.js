@@ -103,3 +103,11 @@ test('the result line says only what happened', () => {
   assert.equal(omniaPowerText({ charged:true, pct:105, buildMin:30 }), 'Generators charged for 24h · 105% · Upgrade 30 min closer');
   assert.equal(omniaPowerText({ charged:false, pct:35, buildMin:0 }), '');
 });
+
+test('a friend\'s gift runs the generators one level higher for twelve hours, within the usual limit', () => {
+  const at = (conc, gifts) => load({ conc, omnia:{ giftCharges:gifts.map(h => NOW - h * H) } }).omniaChargeNow();
+  assert.equal(at([[1, 600]], [0]).mult, 1.15);
+  assert.equal(at([[1, 600]], [0]).msLeft, 12 * H);
+  assert.equal(at([[1, 600]], [13]).mult, 1.05, 'over after twelve hours');
+  assert.equal(at([[1, 600], [2, 600], [3, 600]], [0]).mult, 1.25);
+});

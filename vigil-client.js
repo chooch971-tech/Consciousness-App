@@ -91,14 +91,15 @@ function renderSittingNow() {
   var signedIn = typeof authToken !== 'undefined' && !!authToken;
   var v = vigilPrimary(_vigils);
   var n = _sittingNow.count;
-  if (!signedIn || (!n && !v)) { el.style.display = 'none'; return; }
+  var gift = typeof chargeGiftLineHtml === 'function' ? chargeGiftLineHtml() : '';
+  if (!signedIn || (!n && !v && !gift)) { el.style.display = 'none'; return; }
   var friendNames = (_sittingNow.friends || []).slice(0, 2).map(function(f) { return '@' + escHtml(f.username); });
   var line = n
     ? '<div class="vg-count"><span class="vg-dot"></span>' + n + ' practitioner' + (n === 1 ? ' is' : 's are') + ' sitting now'
       + (friendNames.length ? ' · ' + friendNames.join(', ') + (_sittingNow.friends.length > 2 ? ' +' + (_sittingNow.friends.length - 2) : '') : '')
       + '</div>'
     : '';
-  el.innerHTML = line + (v ? '<div class="vg-vigil">' + vigilCardHtml(v) + '</div>' : '');
+  el.innerHTML = line + (v ? '<div class="vg-vigil">' + vigilCardHtml(v) + '</div>' : '') + gift;
   el.style.display = 'block';
   el.querySelectorAll('[data-vg]').forEach(function(btn) {
     btn.onclick = function() {
@@ -118,7 +119,8 @@ function refreshSittingNow() {
   if (typeof authToken === 'undefined' || !authToken) { _vigils = []; renderSittingNow(); return Promise.resolve(); }
   return Promise.all([
     vigilApi('/sitting').catch(function() { return null; }),
-    vigilApi('/vigils').catch(function() { return null; })
+    vigilApi('/vigils').catch(function() { return null; }),
+    typeof chargeGiftRefresh === 'function' ? chargeGiftRefresh() : null
   ]).then(function(results) {
     if (results[0]) _sittingNow = { count: results[0].count || 0, friends: results[0].friends || [] };
     if (results[1]) _vigils = results[1].vigils || [];

@@ -18,8 +18,16 @@ function omniaGeneratorContributionCurve(level, idx) {
   var genId = (typeof OMNIA_GEN_META !== 'undefined' && OMNIA_GEN_META[idx]) ? OMNIA_GEN_META[idx].id : 'current';
   var band = omniaUpgradeDisplayLevel(genId, lvl);
   return ((OMNIA_GEN_BASE_HOUR[idx] || 34) + (band - 1) * (OMNIA_GEN_PER_LEVEL_HOUR[idx] || 10))
-    * omniaCurrentMasteryMult(genId);
+    * omniaCurrentMasteryMult(genId)
+    * (1 + OMNIA_MILESTONE_BONUS * omniaMilestonesReached(band));
 }
+
+// Every fifth level of a band is a milestone worth +5% output. Without them the
+// last level of a band took about 95 days to repay its cost; now it is about
+// 44. They are read from the band, so they start over with each tier.
+var OMNIA_MILESTONE_EVERY = 5;
+var OMNIA_MILESTONE_BONUS = 0.05;
+function omniaMilestonesReached(band) { return Math.floor(band / OMNIA_MILESTONE_EVERY); }
 
 var OMNIA_MASTERY_SPAN = 20;
 var OMNIA_MASTERY_CAP = 3;
@@ -185,8 +193,10 @@ var OMNIA_CHARGE_MIN_SEC = 300;
 var OMNIA_BUILD_HELP_RATE = 3;     // build minutes saved per minute practiced
 var OMNIA_BUILD_HELP_DAILY = 90;   // most build minutes saved in a day
 
-// When each charge began, oldest first. The launch gift counts as one session.
-function omniaChargeTimes() {
+var OMNIA_GIFT_CHARGE_MS = 12 * 3600000; // a friend's gift lasts half as long
+
+// When each session long enough to charge the generators ended.
+function omniaSessionTimes() {
   var times = [];
   function add(h, sec) {
     var t = sec >= OMNIA_CHARGE_MIN_SEC ? new Date(h.date).getTime() : NaN;
@@ -196,27 +206,34 @@ function omniaChargeTimes() {
     add(h, Math.max(h.durationSec || 0, h.sessionDurationSec || 0, h.seconds || 0));
   });
   if (typeof state !== 'undefined' && state) (state.history || []).forEach(function(h) { add(h, (h.durationMin || 0) * 60); });
-  if (omniaState.chargeGiftMs) times.push(omniaState.chargeGiftMs);
-  return times.sort(function(a, b) { return a - b; });
+  return times;
 }
 
-function omniaChargeMultAt(t, times) {
+// Every charge as { from, to }. The launch gift counts as one session, and a
+// friend's gift as a shorter one.
+function omniaChargeWindows() {
+  var out = omniaSessionTimes().concat(omniaState.chargeGiftMs || []).map(function(t) { return { from: t, to: t + OMNIA_CHARGE_MS }; });
+  (omniaState.giftCharges || []).forEach(function(t) { out.push({ from: t, to: t + OMNIA_GIFT_CHARGE_MS }); });
+  return out;
+}
+
+function omniaChargeMultAt(t, windows) {
   // Time before this rule existed is paid as it was then.
   if (omniaState.chargeGiftMs && t < omniaState.chargeGiftMs) return 1;
-  var n = times.filter(function(s) { return s <= t && t < s + OMNIA_CHARGE_MS; }).length;
+  var n = windows.filter(function(w) { return w.from <= t && t < w.to; }).length;
   return OMNIA_CHARGE_MULTS[Math.min(n, OMNIA_CHARGE_MULTS.length - 1)];
 }
 
 // Hours between two moments, each weighted by the charge in force at the time.
 function omniaChargedHours(from, to) {
-  var times = omniaChargeTimes();
+  var windows = omniaChargeWindows();
   var cuts = [from, to];
-  times.forEach(function(s) {
-    [s, s + OMNIA_CHARGE_MS].forEach(function(c) { if (c > from && c < to) cuts.push(c); });
+  windows.forEach(function(w) {
+    [w.from, w.to].forEach(function(c) { if (c > from && c < to) cuts.push(c); });
   });
   cuts.sort(function(a, b) { return a - b; });
   var sum = 0;
-  for (var i = 1; i < cuts.length; i++) sum += (cuts[i] - cuts[i - 1]) * omniaChargeMultAt(cuts[i - 1], times);
+  for (var i = 1; i < cuts.length; i++) sum += (cuts[i] - cuts[i - 1]) * omniaChargeMultAt(cuts[i - 1], windows);
   return sum / 3600000;
 }
 
@@ -224,12 +241,13 @@ function omniaChargedHours(from, to) {
 function omniaChargeNow() {
   omniaGiveLaunchCharge();
   var now = Date.now();
-  var live = omniaChargeTimes().filter(function(s) { return s <= now && now < s + OMNIA_CHARGE_MS; });
-  var level = Math.min(live.length, OMNIA_CHARGE_MULTS.length - 1);
+  var ends = omniaChargeWindows().filter(function(w) { return w.from <= now && now < w.to; })
+    .map(function(w) { return w.to; }).sort(function(a, b) { return a - b; });
+  var level = Math.min(ends.length, OMNIA_CHARGE_MULTS.length - 1);
   return {
     mult: OMNIA_CHARGE_MULTS[level],
     level: level,
-    msLeft: level ? live[live.length - level] + OMNIA_CHARGE_MS - now : 0
+    msLeft: level ? ends[ends.length - level] - now : 0
   };
 }
 

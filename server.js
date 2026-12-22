@@ -101,6 +101,7 @@ let friendsCollection;
 let beaconsCollection;
 let sittingCollection;
 let vigilsCollection;
+let chargesCollection;
 let practiceCollection;
 let followsCollection;
 let postsCollection;
@@ -209,6 +210,7 @@ async function connectDB() {
     beaconsCollection = db.collection('presence_beacons');
     sittingCollection = db.collection('sitting_now');
     vigilsCollection = db.collection('vigils');
+    chargesCollection = db.collection('charge_gifts');
     practiceCollection = db.collection('practice_schedules');
     pavlokSessionsCollection = db.collection('pavlok_sessions');
     followsCollection = db.collection('follows');
@@ -275,6 +277,11 @@ async function connectDB() {
       { label: 'vigils.from-status', collection: vigilsCollection, keys: { fromId: 1, status: 1, createdAt: -1 } },
       { label: 'vigils.to-status', collection: vigilsCollection, keys: { toId: 1, status: 1, createdAt: -1 } },
       // Vigils are only interesting for a day; let MongoDB sweep old ones.
+      // The two limits on gifted charges are unique indexes, so two requests at
+      // once cannot both get through.
+      { label: 'charges.one-sent-a-day', collection: chargesCollection, keys: { fromId: 1, day: 1 }, options: { unique: true } },
+      { label: 'charges.one-waiting', collection: chargesCollection, keys: { toId: 1 }, options: { unique: true, partialFilterExpression: { status: 'waiting' } } },
+      { label: 'charges.expiry', collection: chargesCollection, keys: { purgeAt: 1 }, options: { expireAfterSeconds: 0 } },
       { label: 'vigils.expiry', collection: vigilsCollection, keys: { purgeAt: 1 }, options: { expireAfterSeconds: 0 } },
       { label: 'sync.user-synced', collection: syncDataCollection, keys: { userId: 1, syncedAt: -1 } },
       { label: 'sync.user-device', collection: syncDataCollection, keys: { userId: 1, deviceId: 1 }, options: { unique: true, partialFilterExpression: { deviceId: { $type: 'string' } } } },
@@ -1315,6 +1322,9 @@ async function deletePresenceAccount(userId) {
 
       await syncDataCollection.deleteMany({ userId: userOid }, { session });
       await beaconsCollection.deleteMany({ userId: userOid }, { session });
+      await sittingCollection.deleteMany({ userId }, { session });
+      await vigilsCollection.deleteMany({ $or: [{ fromId: userId }, { toId: userId }] }, { session });
+      await chargesCollection.deleteMany({ $or: [{ fromId: userId }, { toId: userId }] }, { session });
       await friendsCollection.deleteMany({ $or: [{ userId }, { friendId: userId }] }, { session });
       await followsCollection.deleteMany({ $or: [{ followerId: userId }, { followeeId: userId }] }, { session });
       await blocksCollection.deleteMany({ $or: [{ userId }, { blockedId: userId }] }, { session });
@@ -1906,6 +1916,8 @@ function mergeOmniaKey(snaps) {
     base.devotionEarned = !!(base.devotionEarned || o.devotionEarned);
     // The free launch charge is given once: keep the earliest.
     if (o.chargeGiftMs) base.chargeGiftMs = Math.min(base.chargeGiftMs || Infinity, o.chargeGiftMs);
+    // Charges opened from friends: a stale copy must not lose one.
+    base.giftCharges = [...new Set([].concat(base.giftCharges || [], o.giftCharges || []))].sort((a, b) => a - b).slice(-10);
     if (((o._resetAt) || 0) !== baseReset) return;
     // Permanent across turnings: magical tools, Book II bodies, story.
     const oT = ((o.bookII || {}).tools) || {};
@@ -3650,15 +3662,16 @@ function vigilView(v, selfId, otherName) {
   };
 }
 
-async function sendVigilPush(userId, fromId) {
+// Push a short note from one friend to another, on every device they use.
+async function sendFriendPush(userId, fromId, title, message, tag) {
   try {
     const subs = await userPushSubsCollection.find({ userId }).limit(5).toArray();
     if (!subs.length) return;
     const sender = await usersCollection.findOne({ _id: new ObjectId(fromId) }, { projection: { username: 1 } });
     const payload = JSON.stringify({
-      title: 'Sit together?',
-      body: '@' + ((sender && sender.username) || 'a friend') + ' invites you to keep a vigil now.',
-      tag: 'presence-vigil',
+      title,
+      body: '@' + ((sender && sender.username) || 'a friend') + message,
+      tag,
       url: 'https://chooch971-tech.github.io/Consciousness-App/presence.html'
     });
     for (const sub of subs) {
@@ -3669,7 +3682,7 @@ async function sendVigilPush(userId, fromId) {
         }
       }
     }
-  } catch (e) { console.error('[Vigil Push] ' + e.message); }
+  } catch (e) { console.error('[Friend Push] ' + e.message); }
 }
 
 app.post('/api/social/vigils', verifyToken, mutationRateLimit, async (req, res) => {
@@ -3696,7 +3709,7 @@ app.post('/api/social/vigils', verifyToken, mutationRateLimit, async (req, res) 
       purgeAt: new Date(now.getTime() + VIGIL_PURGE_MS)
     };
     const result = await vigilsCollection.insertOne(doc);
-    sendVigilPush(userId, selfId);
+    sendFriendPush(userId, selfId, 'Sit together?', ' invites you to keep a vigil now.', 'presence-vigil');
     res.json({ ok: true, id: String(result.insertedId) });
   } catch (err) { res.status(500).json({ error: 'Invite failed' }); }
 });
@@ -3771,6 +3784,73 @@ app.post('/api/social/vigils/:id/claim', verifyToken, mutationRateLimit, async (
     );
     res.json({ ok: true, firstClaim: result.modifiedCount === 1 });
   } catch (err) { res.status(500).json({ error: 'Claim failed' }); }
+});
+
+// ── GIFTED CHARGES ──────────────────────────────────────
+// A friend leaves a generator charge, which waits for the receiver to practice.
+// The sender pays in their own app; this holds the gift, enforces the limits,
+// and hands it over exactly once.
+const CHARGE_GIFT_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+const CHARGE_GIFT_PURGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+// The sender's local day, accepted only if it is a day it could be somewhere.
+function chargeGiftDay(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const noon = Date.parse(value + 'T12:00:00Z');
+  return Math.abs(noon - Date.now()) <= 36 * 60 * 60 * 1000 ? value : null;
+}
+
+app.post('/api/social/charges', verifyToken, mutationRateLimit, async (req, res) => {
+  try {
+    const selfId = req.user.userId; const { userId } = req.body || {};
+    const day = chargeGiftDay(req.body && req.body.day);
+    if (typeof userId !== 'string' || !ObjectId.isValid(userId) || !day) return res.status(400).json({ error: 'userId and day required' });
+    if (userId === selfId) return res.status(400).json({ error: 'Cannot gift yourself' });
+    const blocked = await blocksCollection.findOne({ $or: [{ userId: selfId, blockedId: userId }, { userId, blockedId: selfId }] });
+    if (blocked || !(await isMutualFollow(selfId, userId))) return res.status(403).json({ error: 'Charges are for friends' });
+    const now = new Date();
+    await chargesCollection.updateMany({ toId: userId, status: 'waiting', expiresAt: { $lte: now } }, { $set: { status: 'expired' } });
+    await chargesCollection.insertOne({
+      fromId: selfId, toId: userId, day, status: 'waiting', createdAt: now,
+      expiresAt: new Date(now.getTime() + CHARGE_GIFT_TTL_MS),
+      purgeAt: new Date(now.getTime() + CHARGE_GIFT_PURGE_MS)
+    });
+    sendFriendPush(userId, selfId, 'A charge is waiting', ' left you a generator charge. Practice to open it.', 'presence-charge');
+    res.json({ ok: true });
+  } catch (err) {
+    if (err && err.code === 11000) {
+      const waiting = !!(err.keyPattern && err.keyPattern.toId);
+      return res.status(409).json({ error: waiting ? 'They already have a charge waiting' : 'You have sent today’s charge' });
+    }
+    res.status(500).json({ error: 'Gift failed' });
+  }
+});
+
+app.get('/api/social/charges', verifyToken, async (req, res) => {
+  try {
+    const selfId = req.user.userId;
+    const day = chargeGiftDay(req.query.day);
+    const [held, sent] = await Promise.all([
+      chargesCollection.findOne({ toId: selfId, status: 'waiting', expiresAt: { $gt: new Date() } }),
+      day ? chargesCollection.findOne({ fromId: selfId, day }) : null
+    ]);
+    let from = null;
+    if (held && ObjectId.isValid(held.fromId)) from = await usersCollection.findOne({ _id: new ObjectId(held.fromId) }, { projection: { username: 1 } });
+    res.json({
+      held: held ? { id: String(held._id), fromUsername: (from && from.username) || 'a friend', createdAt: held.createdAt, expiresAt: held.expiresAt } : null,
+      sentToday: !!sent
+    });
+  } catch (err) { res.status(500).json({ error: 'Charge lookup failed' }); }
+});
+
+app.post('/api/social/charges/:id/open', verifyToken, mutationRateLimit, async (req, res) => {
+  try {
+    const result = await chargesCollection.updateOne(
+      { _id: new ObjectId(req.params.id), toId: req.user.userId, status: 'waiting', expiresAt: { $gt: new Date() } },
+      { $set: { status: 'opened', openedAt: new Date() } }
+    );
+    res.json({ opened: result.modifiedCount === 1 });
+  } catch (err) { res.status(500).json({ error: 'Open failed' }); }
 });
 
 // ── EXISTING ROUTES ──────────────────────────────────────

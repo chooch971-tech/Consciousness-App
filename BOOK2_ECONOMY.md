@@ -119,6 +119,9 @@ This honors "my daily practice matters in Book II" without farmability
    35% of full rate with no session in 24h, then 105 / 115 / 125% for one, two
    and three. Most idle income is therefore earned by practicing. Dark Matter
    pumps are not charged.
+   A friend's gifted charge adds one level for 12h, but only opens after the
+   receiver practices. Every fifth level of a generator band adds +5% output
+   (`OMNIA_MILESTONE_BONUS`), 20% at the band's top.
 2. Every mint path routes through a clamp (rate + daily cap).
 3. New sinks price in BOTH currencies (akasha keeps beginner practice relevant).
 4. Time gates (rests) stay ≈ 0.5× the currency pace, so neither feels vestigial.

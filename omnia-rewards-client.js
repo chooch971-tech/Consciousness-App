@@ -541,6 +541,7 @@ var AKASHA_SOURCE_LABELS = {
   'generator-collection': function() { return 'Generator Collection'; },
   'path-quest': function() { return 'Guide Path Quest'; },
   'vigil': function() { return 'Shared Vigil'; },
+  'charge-gift': function() { return 'Charge for a friend'; },
   'gift-path': function() { return 'Gift Path'; },
   'tutorial-clock': function() { return 'Clock Tutorial'; },
   'streak-commitment': function() { return 'Streak Commitment'; },

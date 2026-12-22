@@ -99,6 +99,8 @@ function mergeOmniaPull(localStr, cloudStr) {
   base.devotionEarned = !!(base.devotionEarned || other.devotionEarned);
   // The free launch charge is given once: keep the earliest.
   if (other.chargeGiftMs) base.chargeGiftMs = Math.min(base.chargeGiftMs || Infinity, other.chargeGiftMs);
+  // Charges opened from friends: a stale copy must not lose one.
+  base.giftCharges = [...new Set([].concat(base.giftCharges || [], other.giftCharges || []))].sort((a, b) => a - b).slice(-10);
   // The one-time wallet-recovery flag is monotonic: once any device has run the
   // recovery, OR it across snapshots so no other device repeats it.
   base._walletRecoveredV1 = !!(base._walletRecoveredV1 || other._walletRecoveredV1);

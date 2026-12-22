@@ -992,6 +992,13 @@ function _genPictureSvg(idx, fillFrac, lvl) {
   var gold = lvl >= 10, crown = lvl >= 20;
   var rim = gold ? 'rgba(232,200,122,.75)' : 'rgba(184,234,255,.55)';
   var band = gold ? 'rgba(232,200,122,.4)' : 'rgba(142,204,224,.25)';
+  // Four gems on the housing, one lit per milestone of the current tier.
+  var reached = omniaMilestonesReached(omniaUpgradeDisplayLevel(OMNIA_GEN_META[idx].id, lvl));
+  var gems = [35, 45, 55, 65].map(function(x, i) {
+    var lit = i < reached;
+    return '<path d="M' + x + ' 63.5 l3 3.5 l-3 3.5 l-3 -3.5 Z" fill="' + (lit ? '#f0d08a' : 'rgba(8,16,24,.6)') + '" stroke="'
+      + (lit ? '#fff0c4' : 'rgba(184,234,255,.35)') + '" stroke-width=".8"' + (lit ? ' class="oe-gem-lit"' : '') + '/>';
+  }).join('');
   return '<svg class="oe-genpic-svg" viewBox="0 0 100 112" aria-hidden="true">'
     + '<defs><clipPath id="' + uid + '"><rect x="25" y="61" width="50" height="36" rx="9"/></clipPath></defs>'
     + '<ellipse cx="50" cy="107" rx="33" ry="4.5" fill="rgba(142,204,224,.07)"/>'
@@ -1005,6 +1012,7 @@ function _genPictureSvg(idx, fillFrac, lvl) {
     + '</g>'
     + '<path d="M24 78 H76" stroke="' + band + '" stroke-width="1"/>'
     + '<path d="M24 88 H76" stroke="' + band + '" stroke-width="1"/>'
+    + gems
     + '<path d="M44 60 L50 25 L56 60" fill="none" stroke="rgba(142,204,224,.8)" stroke-width="1.8"/>'
     + (crown ? '<path d="M50 11 L53 16.5 L50 22 L47 16.5 Z" fill="#e8c87a" opacity=".95"/>' : '')
     + '<g class="oe-pump-beam">'
@@ -1258,6 +1266,12 @@ function renderGenSheet(gid) {
   var pumpRes = Math.floor((omniaState.reservoirs || {})[gid] || 0);
   var pumpCap = omniaPumpReservoirCap(idx);
   var canCollectSheet = !building && pumpRes >= 1;
+  var shownLvl = omniaUpgradeDisplayLevel(gid, glvl);
+  var reached = omniaMilestonesReached(shownLvl);
+  var nextMilestone = (reached + 1) * OMNIA_MILESTONE_EVERY;
+  var pct = Math.round(OMNIA_MILESTONE_BONUS * 100);
+  var milestoneText = (reached ? 'Milestones +' + reached * pct + '% output' : '')
+    + (nextMilestone <= OMNIA_MASTERY_SPAN ? (reached ? ' · next at' : 'First milestone at') + ' level ' + nextMilestone + ', +' + pct + '%' : ' · all reached');
   body.innerHTML = '<button class="ach-info-close" id="genSheetClose" aria-label="Close">✕</button>'
     + '<div class="ach-info-medal" id="genSheetMedal" style="--gc:#8eccc0; position:relative;' + (canCollectSheet ? ' cursor:pointer;' : '') + '">'
     + (canCollectSheet ? '<div class="oe-gen-collectbadge">+' + pumpRes.toLocaleString() + '</div>' : '')
@@ -1265,6 +1279,7 @@ function renderGenSheet(gid) {
     + '<div class="ach-info-kicker">Akasha Generator</div>'
     + '<div class="ach-info-name">Generator ' + meta.roman + '</div>'
     + '<div class="ach-info-desc">+' + contrib + '/hr · reservoir ' + pumpRes.toLocaleString() + ' / ' + pumpCap.toLocaleString() + '</div>'
+    + '<div class="gen-milestone">' + milestoneText + '</div>'
     // The collect/upgrading hint lives on its own reserved-height line so the
     // sheet stays exactly as tall whether or not there's akasha to collect.
     // Otherwise collecting drops the hint, the desc unwraps a line, and the

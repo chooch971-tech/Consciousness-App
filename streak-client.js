@@ -507,7 +507,8 @@ function openStreakSociety() {
         + '<div class="soc-row-mid">'
         + '<div class="soc-name">@' + escHtml(uname) + '</div>'
         + '<div class="soc-state' + stateCls + '">' + stateTxt + '</div>'
-        + (f.userId ? '<button class="soc-sit-btn" type="button" data-sit="' + escHtml(f.userId) + '" data-name="' + escHtml(uname) + '">Sit together</button>' : '')
+        + (f.userId ? '<button class="soc-sit-btn" type="button" data-sit="' + escHtml(f.userId) + '" data-name="' + escHtml(uname) + '">Sit together</button>'
+          + '<button class="soc-sit-btn soc-charge-btn" type="button" data-charge="' + escHtml(f.userId) + '" data-name="' + escHtml(uname) + '">Gift a charge</button>' : '')
         + '</div>'
         + '<div class="soc-right">'
         + '<div class="soc-count"><span class="soc-count-num' + (r.streak === 0 ? ' zero' : '') + '">' + r.streak + '</span>'
@@ -521,6 +522,10 @@ function openStreakSociety() {
     });
     html += '</div>';
     body.innerHTML = html;
+    body.querySelectorAll('[data-charge]').forEach(function(btn) {
+      btn.onclick = function() { chargeGiftSend(btn.dataset.charge, btn.dataset.name, btn); };
+    });
+    chargeGiftSyncButtons();
     body.querySelectorAll('[data-sit]').forEach(function(btn) {
       btn.onclick = function() {
         if (typeof vigilInvite === 'function') vigilInvite(btn.dataset.sit, btn.dataset.name, btn);
