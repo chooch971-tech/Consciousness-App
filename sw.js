@@ -1,7 +1,7 @@
 // Service Worker for Presence app
 // Handles background push notifications + shell caching
 // Cache version — bump this string when you need to force-evict all clients
-const CACHE = 'presence-shell-v524';
+const CACHE = 'presence-shell-v525';
 
 const APP_URL = self.registration
   ? self.registration.scope + 'presence.html'
@@ -67,7 +67,6 @@ const PRECACHE = [
   'intention-client.js',
   'share-card-client.js',
   'hand-log-client.js',
-  'charge-note-client.js',
   'elements-client.js',
   'streak-client.js',
   'omnia-companion-client.js',
