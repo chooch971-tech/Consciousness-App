@@ -1271,7 +1271,7 @@ function renderGenSheet(gid) {
   var nextMilestone = (reached + 1) * OMNIA_MILESTONE_EVERY;
   var pct = Math.round(OMNIA_MILESTONE_BONUS * 100);
   var milestoneText = (reached ? 'Milestones +' + reached * pct + '% output' : '')
-    + (nextMilestone <= OMNIA_MASTERY_SPAN ? (reached ? ' · next at' : 'First milestone at') + ' level ' + nextMilestone + ', +' + pct + '%' : ' · all reached');
+    + (nextMilestone <= OMNIA_MASTERY_SPAN ? (reached ? ' · next at' : 'First milestone at') + ' Akashic Current ' + nextMilestone + ', +' + pct + '%' : ' · all reached');
   body.innerHTML = '<button class="ach-info-close" id="genSheetClose" aria-label="Close">✕</button>'
     + '<div class="ach-info-medal" id="genSheetMedal" style="--gc:#8eccc0; position:relative;' + (canCollectSheet ? ' cursor:pointer;' : '') + '">'
     + (canCollectSheet ? '<div class="oe-gen-collectbadge">+' + pumpRes.toLocaleString() + '</div>' : '')
