@@ -25,6 +25,9 @@ function createContext() {
     localStorage: { getItem: () => null, setItem() {} },
     showConfirm() {},
     showToast() {},
+    omniaPrestigeMult: () => 1,
+    omniaDevotionMult: () => 1,
+    omniaMintAkasha() {},
     saveOmniaState() {},
     renderOmniaEngine() {},
     omniaSpendAkasha(amount) {
@@ -94,13 +97,13 @@ test('a track cannot be bought past the top of its band until the generator tier
   game.omniaState.bardonStep = 10;
   game.omniaState.akasha = 10_000_000;
 
-  assert.equal(game.omniaUpgradeStepMax('current'), 20);
-  game.omniaState.upgrades.current = 20;
+  assert.equal(game.omniaUpgradeStepMax('current'), 5);
+  game.omniaState.upgrades.current = 5;
   assert.equal(game.omniaUpgradeAtMax('current'), true);
   assert.equal(game.omniaUpgradeAtBandTop('current'), true);
 
   game.omniaState.genTiers.current = 1;
-  assert.equal(game.omniaUpgradeStepMax('current'), 40);
+  assert.equal(game.omniaUpgradeStepMax('current'), 30);
   assert.equal(game.omniaUpgradeAtMax('current'), false);
 });
 
@@ -182,15 +185,15 @@ test('a tier up lands worse than the band it just maxed, then climbs past it', (
   }
 });
 
-test('the discount and build speed a tier is bought with are kept', () => {
+test('a pump makes nothing while it is upgraded, at any tier', () => {
   const game = createContext();
-  // Attunement's discount and Quickening's build speed still read the lifetime
-  // level, so they survive a tier — that persistence is what the levels buy.
-  // Reservoir capacity deliberately does NOT; see the test below.
+  // Each tier used to keep another 10% running, so a yard with every pump under
+  // construction still showed an hourly rate.
   game.omniaState.genTiers.current = 3;
   game.omniaState.upgrades.quickening = 61;
   game.omniaState.upgradeBuilds.current = Date.now() + 60_000;
-  assert.ok(Math.abs(game.omniaPumpProductionWhileBuilding(0) - 0.3) < 1e-9);
+  assert.equal(game.omniaPumpProductionWhileBuilding(0), 0);
+  assert.equal(game.omniaPumpProductionWhileBuilding(1), 1, 'the other pumps run on');
 });
 
 test('reservoir capacity falls back with the band on a tier up', () => {
@@ -431,4 +434,75 @@ test('tiering up an empty pump moves nothing', () => {
   game.omniaState.akasha = 500;
   assert.equal(game.tierUpOmniaGenerator('current'), true);
   assert.equal(game.omniaState.akasha, 500, 'no phantom credit');
+});
+
+test('tiers run to level 5, 10, 15 and 20, and each one restarts at level 1', () => {
+  const game = createContext();
+  const tracks = ['current', 'vessel', 'attunement', 'quickening'];
+  [5, 10, 15].forEach((top, tier) => {
+    tracks.forEach(id => { game.omniaState.upgrades[id] = tier * 20 + top - 1; });
+    assert.equal(game.omniaGenTierReady('current'), false, 'one level short of ' + top);
+    assert.equal(game.omniaGenLevelsRemaining('current'), 4);
+    tracks.forEach(id => { game.omniaState.upgrades[id] += 1; });
+    assert.equal(game.tierUpOmniaGenerator('current'), true, 'tiers up at ' + top);
+    tracks.forEach(id => assert.equal(game.omniaUpgradeDisplayLevel(id), 1));
+  });
+  assert.equal(game.omniaUpgradeStepMax('current'), 80, 'the last tier runs the full twenty');
+});
+
+test('levels bought when every tier ran to 20 are kept, and count toward the tier up', () => {
+  const game = createContext();
+  Object.assign(game.omniaState.upgrades, { current:16, vessel:12, attunement:5, quickening:4 });
+  assert.equal(game.omniaUpgradeDisplayLevel('current'), 16);
+  assert.equal(game.omniaMilestonesReached(16), 3, 'and so are the milestones');
+  assert.equal(game.omniaGenLevelsRemaining('current'), 1);
+
+  // An upgrade already paid for above the new top must still land.
+  game.omniaState.upgradeBuilds = { vessel: Date.now() - 1 };
+  game.omniaResolveUpgradeBuilds();
+  assert.equal(game.omniaState.upgrades.vessel, 13);
+
+  game.omniaState.upgrades.quickening = 5;
+  assert.equal(game.tierUpOmniaGenerator('current'), true);
+  ['current', 'vessel', 'attunement', 'quickening'].forEach(id =>
+    assert.equal(game.omniaState.upgrades[id], 21, id + ' starts the new tier at level 1'));
+});
+
+test('a build that finishes while the app is closed earns only for the time after it', () => {
+  const HOUR = 3600000;
+  const earnedOver = (hoursAway, builtHoursAgo) => {
+    const game = createContext();
+    game.omniaState.upgrades.vessel = 20;
+    game.omniaState.lastTick = Date.now() - hoursAway * HOUR;
+    if (builtHoursAgo !== null) game.omniaState.upgradeBuilds = { quickening: Date.now() - builtHoursAgo * HOUR };
+    game.omniaResolveUpgradeBuilds();
+    game.omniaAccrue();
+    return game.omniaState.reservoirs.current || 0;
+  };
+  const oneHour = earnedOver(1, null);
+  assert.ok(oneHour > 0);
+  assert.ok(Math.abs(earnedOver(8, 1) - oneHour) < 0.1, 'seven of the eight hours were spent building');
+  assert.equal(earnedOver(8, -1), 0, 'and nothing at all while it is still building');
+});
+
+test('a tier up on one device is not undone by another, on the client or the server', () => {
+  const game = createContext();
+  vm.runInContext(read('omnia-state-client.js'), game);
+  const at = (tier, lvl, tick) => JSON.stringify({
+    prestige:0, lastTick:tick, bodies:{ physical:1, astral:1, mental:1 },
+    upgrades:{ current:lvl, vessel:lvl, attunement:lvl, quickening:lvl }, genTiers:{ current:tier }
+  });
+  const server = read('server.js');
+  const srv = vm.createContext({});
+  ['parseSafe', 'syncProgressScoreSrv', 'pickBestValue', 'mergeOmniaKey'].forEach(name => {
+    const start = server.indexOf('function ' + name + '(');
+    vm.runInContext(server.slice(start, server.indexOf('\n}\n', start) + 2), srv);
+  });
+  const mergeServer = (...saves) => srv.mergeOmniaKey(saves.map(v => ({ presence_omnia_v1:v })));
+  [false, true].forEach(cloudWins => {
+    game.shouldTakeCloudValue = () => cloudWins;
+    assert.equal(JSON.parse(game.mergeOmniaPull(at(1, 21, 10), at(0, 5, 20))).genTiers.current, 1);
+  });
+  assert.equal(JSON.parse(mergeServer(at(0, 5, 20), at(1, 21, 10))).genTiers.current, 1);
+  assert.equal(JSON.parse(mergeServer(at(1, 21, 10), at(0, 5, 20))).genTiers.current, 1);
 });

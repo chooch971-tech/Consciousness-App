@@ -55,23 +55,20 @@ test('a tier above what the four tracks support is corrected down', () => {
   }
 });
 
-test('correcting the tier never costs the player buying room', () => {
-  // Lifting under-band tracks up to the band floor used to burn the headroom the
-  // player had left: at Step 6 a track at 13 has seven buys before it meets the
-  // tier-0 band top of 20, and came back from the lift with one.
+test('a corrected save can tier up at once instead of being stuck', () => {
+  // A corrected save must not be stuck: every track here is already past the
+  // first tier's top, so the way on is Tier Up, straight away.
   const ctx = loadSave({
     bardonStep: 6,
     upgrades: { current: 22, vessel: 13, attunement: 13, quickening: 13 },
     genTiers: { current: 1, gen2: 0, gen3: 0 }
   });
-  const room = vm.runInContext(
-    'omniaUpgradeStepMax("attunement") - omniaState.upgrades.attunement', ctx);
-  assert.equal(room, 7, 'all seven remaining attunement purchases survive');
+  assert.equal(vm.runInContext('omniaGenTierReady("current")', ctx), true);
 });
 
 test('the Bardon step no longer caps a generator branch', () => {
   // A branch used to stop dead at a per-step ceiling: at Step 6 Attunement was
-  // held at 22 while Tier I's band runs to 40, so it refused every purchase at
+  // held at 22 while Tier I's band ran to 40, so it refused every purchase at
   // any price until the practice path advanced. The band top is the only wall.
   const low = loadSave({
     bardonStep: 1,
@@ -87,7 +84,7 @@ test('the Bardon step no longer caps a generator branch', () => {
     const a = vm.runInContext(`omniaUpgradeStepMax(${JSON.stringify(id)})`, low);
     const b = vm.runInContext(`omniaUpgradeStepMax(${JSON.stringify(id)})`, high);
     assert.equal(a, b, id + ' ceiling is identical at Step 1 and Step 10');
-    assert.equal(a, 40, id + ' can climb to the Tier I band top');
+    assert.equal(a, 30, id + ' can climb to the Tier I band top');
   }
 });
 
@@ -197,12 +194,12 @@ test('the tier panel counts outstanding band levels, not just branches', () => {
   // "4 of 4 branches short" reads identically at the start of a band and one
   // level from the end, so it could not show that a purchase had registered.
   const ctx = loadSave({
-    upgrades: { current: 22, vessel: 13, attunement: 13, quickening: 13 },
-    genTiers: { current: 1, gen2: 0, gen3: 0 }
+    upgrades: { current: 4, vessel: 2, attunement: 1, quickening: 5 },
+    genTiers: { current: 0, gen2: 0, gen3: 0 }
   });
   const owed = () => vm.runInContext('omniaGenLevelsRemaining("current")', ctx);
   const before = owed();
-  assert.equal(before, 21, '(20-20) + (20-13) x3, at tier 0');
+  assert.equal(before, 8, '(5-4) + (5-2) + (5-1) + 0');
   ctx.omniaState.upgrades.attunement += 1;
   assert.equal(owed(), before - 1, 'one purchase moves the counter by one');
 });

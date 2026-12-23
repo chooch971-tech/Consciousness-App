@@ -284,7 +284,7 @@ function renderOmniaEngine() {
       }
       var nameTail = buildingUntil
         ? ' <span style="font-size:0.5rem;color:#8eccc0;letter-spacing:.1em;">→ ' + Math.min(20, displayLvl + 1) + ' · building</span>'
-        : ' <span style="font-size:0.5rem;color:var(--muted);letter-spacing:.1em;">/ 20</span>';
+        : ' <span style="font-size:0.5rem;color:var(--muted);letter-spacing:.1em;">/ ' + omniaTierTop(omniaTierForUpgrade(upg.id)) + '</span>';
       return '<div class="omnia-upgrade-row">'
         // No tier pip here: it is the same mark on all four rows, and the tier
         // is already stated once by the Tier panel below them.
@@ -617,14 +617,9 @@ function omniaGenContribution(idx) {
   var base = omniaGeneratorContributionCurve(lvl, idx);
   return base * ((typeof dmResonanceMult === 'function') ? dmResonanceMult(idx) : 1);
 }
+// A pump makes nothing while any of its branches is being upgraded.
 function omniaPumpProductionWhileBuilding(idx) {
-  var meta = OMNIA_GEN_META[idx];
-  if (!meta || !omniaPumpBuildingId(meta)) return 1;
-  var qLvl = (omniaState.upgrades && omniaState.upgrades[meta.quick]) || 1;
-  // Every Quickening mastery lets an upgrading pump retain another 10% of its
-  // output. Before the first mastery, construction keeps the original fully
-  // offline behavior.
-  return 0.10 * omniaUpgradeMasteryRank(meta.quick, qLvl);
+  return omniaPumpBuildingId(OMNIA_GEN_META[idx]) ? 0 : 1;
 }
 
 // The Quickening upgrade shortens construction, up to 60% faster at its cap.
@@ -644,14 +639,6 @@ function omniaBuildSpeedMult(upgId) {
   return 1 - ((band - 1) / (OMNIA_MASTERY_SPAN - 1)) * depth;
 }
 
-function omniaUpgradeMasteryBenefit(id, nextRank) {
-  var pump = _pumpOfUpgrade(id);
-  if (!pump) return 'A permanent generator mastery.';
-  if (id === pump.id) return '+' + (nextRank * 15) + '% Akashic Current from this track in total.';
-  if (id === pump.vessel) return '+' + (nextRank * 25) + '% reservoir capacity from mastery.';
-  if (id === pump.attune) return 'Upgrade costs can now fall as low as ' + (50 + nextRank * 5) + '% off.';
-  return 'The pump now retains ' + (nextRank * 10) + '% production while it builds.';
-}
 function omniaUpgradeMasteryName(id) {
   var pump = _pumpOfUpgrade(id);
   if (!pump) return 'Generator';
@@ -672,15 +659,15 @@ function omniaGenTierBenefit(nextTier) {
   var mult = omniaMasteryScale(nextTier);
   return 'Akashic Current output and upgrade costs both scale to '
     + (mult % 1 === 0 ? mult : mult.toFixed(1)) + '× the base curve. '
-    + 'Reservoir capacity, the cost discount, and construction speed you have already '
-    + 'earned are all kept.';
+    + 'Reservoir capacity, the cost discount and build speed start over too. '
+    + 'The new tier runs to Level ' + omniaTierTop(nextTier) + '.';
 }
 function confirmOmniaGenTier(genId) {
   var pump = _pumpOfUpgrade(genId);
   if (!pump || !omniaGenTierReady(pump.id)) return false;
   if (omniaPumpBuildingId(pump)) return false;
   var nextTier = omniaGenTier(pump.id) + 1;
-  var title = 'Tier ' + omniaGenTierName(pump.id) + ' to ' + omniaMasteryRoman(nextTier) + '?';
+  var title = 'Raise ' + omniaGenTierName(pump.id) + ' to Tier ' + omniaMasteryRoman(nextTier) + '?';
   var text = 'All four branches return to Level 1 and this generator enters Tier '
     + omniaMasteryRoman(nextTier) + '. Its output drops back to the start of the new '
     + 'band, which climbs far higher than the one before it.\n\n'
@@ -693,10 +680,8 @@ function tierUpOmniaGenerator(genId) {
   if (!pump || !omniaGenTierReady(pump.id)) return false;
   if (omniaPumpBuildingId(pump)) return false;
   // Levels are monotonic for cloud max-merge, so the tier is what advances and
-  // the displayed band falls out of it. Each track also steps one level as it
-  // crosses, which is what puts the new band's Level 1 at raw tier*20 + 1 —
-  // without it the old top level and the new first level would both render as
-  // Level 1.
+  // the displayed band falls out of it. Each track also steps up to the new
+  // band's Level 1, at raw tier*20 + 1.
   if (!omniaState.genTiers || typeof omniaState.genTiers !== 'object') omniaState.genTiers = {};
   // Bank whatever is standing in the reservoir FIRST. Capacity is read from the
   // band, so tiering up drops it from the top of the old band to the bottom of
@@ -708,8 +693,9 @@ function tierUpOmniaGenerator(genId) {
     omniaState.reservoirs[pump.id] = 0;
     omniaTransferAkasha(_pumpRes, 'tier-up-reservoir', { generator: pump.id });
   }
+  var floor = (omniaGenTier(pump.id) + 1) * OMNIA_MASTERY_SPAN + 1;
   OMNIA_GENERATOR_TRACKS[pump.id].forEach(function(id) {
-    omniaState.upgrades[id] = (omniaState.upgrades[id] || 1) + 1;
+    omniaState.upgrades[id] = Math.max((omniaState.upgrades[id] || 1) + 1, floor);
   });
   omniaState.genTiers[pump.id] = omniaGenTier(pump.id) + 1;
   saveOmniaState();
@@ -754,10 +740,17 @@ function omniaPumpBuildingId(meta) {
 function omniaResolveUpgradeBuilds() {
   if (!omniaState.upgradeBuilds) return [];
   var now = Date.now(), done = [];
+  var finished = Object.keys(omniaState.upgradeBuilds).some(function(id) { return omniaState.upgradeBuilds[id] <= now; });
+  // Settle income first: once the build is cleared, nothing records that the
+  // pump was offline for it.
+  if (finished) omniaAccrue();
   Object.keys(omniaState.upgradeBuilds).forEach(function(id) {
     var t = omniaState.upgradeBuilds[id];
     if (typeof t === 'number' && t <= now) {
-      if (!omniaUpgradeAtMax(id)) omniaState.upgrades[id] = (omniaState.upgrades[id] || 1) + 1;
+      // Paid for, so it lands even above the tier's top: a save from when every
+      // tier ran to 20 can have one under way there.
+      var most = omniaGeneratorOfTrack(id) ? (omniaTierForUpgrade(id) + 1) * OMNIA_MASTERY_SPAN : omniaUpgradeStepMax(id);
+      if ((omniaState.upgrades[id] || 1) < most) omniaState.upgrades[id] = (omniaState.upgrades[id] || 1) + 1;
       delete omniaState.upgradeBuilds[id];
       done.push(id);
     }
@@ -992,10 +985,11 @@ function _genPictureSvg(idx, fillFrac, lvl) {
   var gold = lvl >= 10, crown = lvl >= 20;
   var rim = gold ? 'rgba(232,200,122,.75)' : 'rgba(184,234,255,.55)';
   var band = gold ? 'rgba(232,200,122,.4)' : 'rgba(142,204,224,.25)';
-  // Four gems on the housing, one lit per milestone of the current tier.
+  // Gems on the housing, one per milestone of the current tier, lit when reached.
   var reached = omniaMilestonesReached(omniaUpgradeDisplayLevel(OMNIA_GEN_META[idx].id, lvl));
-  var gems = [35, 45, 55, 65].map(function(x, i) {
-    var lit = i < reached;
+  var gemCount = Math.max(reached, omniaTierTop(omniaGenTier(OMNIA_GEN_META[idx].id)) / OMNIA_MILESTONE_EVERY);
+  var gems = Array.from({ length:gemCount }, function(_, i) {
+    var lit = i < reached, x = 50 + (i - (gemCount - 1) / 2) * 10;
     return '<path d="M' + x + ' 63.5 l3 3.5 l-3 3.5 l-3 -3.5 Z" fill="' + (lit ? '#f0d08a' : 'rgba(8,16,24,.6)') + '" stroke="'
       + (lit ? '#fff0c4' : 'rgba(184,234,255,.35)') + '" stroke-width=".8"' + (lit ? ' class="oe-gem-lit"' : '') + '/>';
   }).join('');
@@ -1183,7 +1177,7 @@ function _genTierPanel(meta) {
     // banded track is not — a Tier I branch showing 1 / 20 is at lifetime level
     // 21. Name the band target the way the cards write it, and carry the
     // outstanding level count so the line moves on every single purchase.
-    : remaining + ' of 4 branches still short of 20 / 20 · '
+    : remaining + ' of 4 branches still short of ' + omniaTierTop(tier) + ' / ' + omniaTierTop(tier) + ' · '
       + omniaGenLevelsRemaining(meta.id) + ' branch levels to go.';
   var btn = ready && !busy
     ? '<button class="omnia-mini-btn omnia-mini-btn--mastery" data-sheet-tier="' + meta.id + '">Tier Up ' + next + '</button>'
@@ -1256,7 +1250,7 @@ function renderGenSheet(gid) {
     var right = '<div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0;">' + btn
       + (timeLabel ? '<span style="font-size:0.5rem; letter-spacing:.08em; color:rgba(196,168,212,.9);">◷ ' + timeLabel + ' build</span>' : '') + '</div>';
     return '<div class="omnia-upgrade-row" style="border-left:2px solid ' + accent + '55; padding-left:11px;">'
-      + '<div><div class="omnia-upgrade-name" style="color:' + accent + ';"><span style="opacity:.9;margin-right:6px;">' + glyph + '</span>' + name + ' ' + displayLvl + ' <span style="font-size:0.5rem;color:rgba(200,230,245,.55);letter-spacing:.1em;">/ 20</span></div>'
+      + '<div><div class="omnia-upgrade-name" style="color:' + accent + ';"><span style="opacity:.9;margin-right:6px;">' + glyph + '</span>' + name + ' ' + displayLvl + ' <span style="font-size:0.5rem;color:rgba(200,230,245,.55);letter-spacing:.1em;">/ ' + omniaTierTop(omniaGenTier(gid)) + '</span></div>'
       + '<div class="omnia-upgrade-sub">' + sub + '</div>' + ratePreview + '</div>' + right + '</div>';
   }
 
@@ -1271,7 +1265,7 @@ function renderGenSheet(gid) {
   var nextMilestone = (reached + 1) * OMNIA_MILESTONE_EVERY;
   var pct = Math.round(OMNIA_MILESTONE_BONUS * 100);
   var milestoneText = (reached ? 'Milestones +' + reached * pct + '% output' : '')
-    + (nextMilestone <= OMNIA_MASTERY_SPAN ? (reached ? ' · next at' : 'First milestone at') + ' Akashic Current ' + nextMilestone + ', +' + pct + '%' : ' · all reached');
+    + (nextMilestone <= omniaTierTop(omniaGenTier(gid)) ? (reached ? ' · next at' : 'First milestone at') + ' Akashic Current ' + nextMilestone + ', +' + pct + '%' : ' · all reached');
   body.innerHTML = '<button class="ach-info-close" id="genSheetClose" aria-label="Close">✕</button>'
     + '<div class="ach-info-medal" id="genSheetMedal" style="--gc:#8eccc0; position:relative;' + (canCollectSheet ? ' cursor:pointer;' : '') + '">'
     + (canCollectSheet ? '<div class="oe-gen-collectbadge">+' + pumpRes.toLocaleString() + '</div>' : '')

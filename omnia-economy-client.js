@@ -31,6 +31,12 @@ function omniaMilestonesReached(band) { return Math.floor(band / OMNIA_MILESTONE
 
 var OMNIA_MASTERY_SPAN = 20;
 var OMNIA_MASTERY_CAP = 3;
+// How many of a band's levels each tier uses, so the first tier-ups come early:
+// about 17 days of a generator's own income instead of 180. The curves still
+// span twenty levels, and raw levels still step by OMNIA_MASTERY_SPAN per tier,
+// so a level is worth the same as before and existing saves need no migration.
+var OMNIA_TIER_TOPS = [5, 10, 15, 20];
+function omniaTierTop(tier) { return OMNIA_TIER_TOPS[Math.max(0, Math.min(OMNIA_MASTERY_CAP, tier || 0))]; }
 var OMNIA_UPGRADE_FINAL_LEVEL = 80;
 
 // ── Generator tiers ──────────────────────────────────────────────────────────
@@ -96,7 +102,8 @@ function omniaUpgradeMasteryRank(upgId, rawLevel) {
 // The top of a track's current band — the level it may not be bought past
 // until the whole generator tiers up.
 function omniaUpgradeBandTop(upgId) {
-  return omniaTierForUpgrade(upgId) * OMNIA_MASTERY_SPAN + OMNIA_MASTERY_SPAN;
+  var tier = omniaTierForUpgrade(upgId);
+  return tier * OMNIA_MASTERY_SPAN + omniaTierTop(tier);
 }
 function omniaUpgradeAtBandTop(upgId) {
   return (Math.max(1, Number((omniaState.upgrades || {})[upgId]) || 1)) >= omniaUpgradeBandTop(upgId);
@@ -108,21 +115,14 @@ function omniaGenTierReady(genId) {
   var gen = omniaGeneratorOfTrack(genId);
   if (!gen) return false;
   if (omniaGenTier(gen) >= OMNIA_MASTERY_CAP) return false;
-  var top = omniaGenTier(gen) * OMNIA_MASTERY_SPAN + OMNIA_MASTERY_SPAN;
-  if (top > OMNIA_UPGRADE_FINAL_LEVEL) return false;
-  return OMNIA_GENERATOR_TRACKS[gen].every(function(id) {
-    return (Math.max(1, Number((omniaState.upgrades || {})[id]) || 1)) >= top;
-  });
+  return OMNIA_GENERATOR_TRACKS[gen].every(omniaUpgradeAtBandTop);
 }
 
 // How many of the four are still short, for the button's own label.
 function omniaGenTracksRemaining(genId) {
   var gen = omniaGeneratorOfTrack(genId);
   if (!gen) return 4;
-  var top = omniaGenTier(gen) * OMNIA_MASTERY_SPAN + OMNIA_MASTERY_SPAN;
-  return OMNIA_GENERATOR_TRACKS[gen].filter(function(id) {
-    return (Math.max(1, Number((omniaState.upgrades || {})[id]) || 1)) < top;
-  }).length;
+  return OMNIA_GENERATOR_TRACKS[gen].filter(function(id) { return !omniaUpgradeAtBandTop(id); }).length;
 }
 
 // Total branch levels still owed before this generator can tier up, counted in
@@ -134,7 +134,7 @@ function omniaGenLevelsRemaining(genId) {
   var gen = omniaGeneratorOfTrack(genId);
   if (!gen) return 0;
   return OMNIA_GENERATOR_TRACKS[gen].reduce(function(sum, id) {
-    return sum + Math.max(0, OMNIA_MASTERY_SPAN - omniaUpgradeDisplayLevel(id));
+    return sum + Math.max(0, omniaTierTop(omniaGenTier(gen)) - omniaUpgradeDisplayLevel(id));
   }, 0);
 }
 
@@ -357,6 +357,15 @@ function omniaUpgradeAtMax(upgId) {
   return (omniaState.upgrades[upgId] || 1) >= omniaUpgradeStepMax(upgId);
 }
 
+// When this pump's just-finished build ended, if it has not been applied yet.
+function omniaPumpBuiltAt(meta, now) {
+  var builds = omniaState.upgradeBuilds || {};
+  return [meta.id, meta.vessel, meta.attune, meta.quick].reduce(function(last, id) {
+    var t = builds[id];
+    return typeof t === 'number' && t <= now ? Math.max(last, t) : last;
+  }, 0);
+}
+
 function omniaAccrue() {
   var now = Date.now();
   var elapsedHours = Math.max(0, (now - (omniaState.lastTick || now)) / 3600000);
@@ -373,7 +382,11 @@ function omniaAccrue() {
       // remainder every call, so frequent accrual (the once-a-second live tick)
       // would never move slowly-filling pumps. Reservoirs hold floats; the UI
       // floors them only for display.
-      var gain = chargedHours * (rates[gid] || 0) * mult;
+      // A build that finished since the last tick kept this pump offline until
+      // then, so only the time after it counts.
+      var builtAt = omniaPumpBuiltAt(OMNIA_GEN_META[i], now);
+      var hours = builtAt > (omniaState.lastTick || now) ? omniaChargedHours(builtAt, now) : chargedHours;
+      var gain = hours * (rates[gid] || 0) * mult;
       if (gain <= 0) continue;
       var cap = omniaPumpReservoirCap(i);
       var before = omniaState.reservoirs[gid] || 0;

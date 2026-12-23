@@ -1950,6 +1950,9 @@ function mergeOmniaKey(snaps) {
     base.upgrades = base.upgrades || {};
     const ou = o.upgrades || {};
     Object.keys(ou).forEach((u) => { base.upgrades[u] = Math.max(Number(base.upgrades[u]) || 1, Number(ou[u]) || 1); });
+    // Generator tiers climb with their levels, so they merge the same way.
+    base.genTiers = base.genTiers || {};
+    Object.keys(o.genTiers || {}).forEach((g) => { base.genTiers[g] = Math.max(Number(base.genTiers[g]) || 0, Number(o.genTiers[g]) || 0); });
   });
   return JSON.stringify(base);
 }

@@ -121,7 +121,8 @@ This honors "my daily practice matters in Book II" without farmability
    pumps are not charged.
    A friend's gifted charge adds one level for 12h, but only opens after the
    receiver practices. Every fifth level of a generator band adds +5% output
-   (`OMNIA_MILESTONE_BONUS`), 20% at the band's top.
+   (`OMNIA_MILESTONE_BONUS`), 20% at the band's top. Tiers run to level 5, 10,
+   15 and 20 (`OMNIA_TIER_TOPS`). An Akasha pump makes nothing while upgrading.
 2. Every mint path routes through a clamp (rate + daily cap).
 3. New sinks price in BOTH currencies (akasha keeps beginner practice relevant).
 4. Time gates (rests) stay ≈ 0.5× the currency pace, so neither feels vestigial.

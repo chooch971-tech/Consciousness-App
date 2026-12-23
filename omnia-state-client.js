@@ -134,6 +134,12 @@ function mergeOmniaPull(localStr, cloudStr) {
     Object.keys(ou).forEach(function(u) {
       base.upgrades[u] = Math.max(Number(base.upgrades[u]) || 1, Number(ou[u]) || 1);
     });
+    // Tiers climb with them. A new tier's levels read against the old tier
+    // would show as that tier's best.
+    base.genTiers = base.genTiers || {};
+    Object.keys(other.genTiers || {}).forEach(function(g) {
+      base.genTiers[g] = Math.max(Number(base.genTiers[g]) || 0, Number(other.genTiers[g]) || 0);
+    });
   }
   // Magical tools are kept across turnings and never reset — fold the higher
   // phase for every tool regardless of prestige generation.
