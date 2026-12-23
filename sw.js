@@ -1,7 +1,7 @@
 // Service Worker for Presence app
 // Handles background push notifications + shell caching
 // Cache version — bump this string when you need to force-evict all clients
-const CACHE = 'presence-shell-v528';
+const CACHE = 'presence-shell-v529';
 
 const APP_URL = self.registration
   ? self.registration.scope + 'presence.html'
@@ -105,6 +105,13 @@ const PRECACHE = [
   'assets/visualization/candle.jpg',
   'assets/visualization/seedling.jpg',
   'assets/visualization/castle.jpg',
+  'assets/visualization/red-rose.jpg',
+  'assets/visualization/fountain-pen.jpg',
+  'assets/visualization/acorns.jpg',
+  'assets/visualization/glass-vase.jpg',
+  'assets/visualization/magnifying-glass.jpg',
+  'notepad.jpg',
+  'ghost_sticker.jpg',
   'apple-touch-icon.png',
 ];
 

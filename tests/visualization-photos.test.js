@@ -34,8 +34,9 @@ test('local Visualization photographs are available offline', () => {
 
 test('every photograph stored with the app exists and works offline', () => {
   const list = visualSource.slice(visualSource.indexOf('var VIS_REALLIFE = ['), visualSource.indexOf('var VIS_OBJECTS = VIS_SHAPES'));
-  const local = [...list.matchAll(/src:'(assets\/visualization\/[^']+)'/g)].map(m => m[1]);
-  assert.ok(local.length >= 25);
+  assert.doesNotMatch(list, /https?:/, 'no photo depends on an outside site');
+  const local = [...list.matchAll(/src:'([^']+)'/g)].map(m => m[1]);
+  assert.ok(local.length >= 30);
   assert.equal(new Set(local).size, local.length, 'no photo is listed twice');
   local.forEach(file => {
     assert.ok(fs.statSync(path.join(root, file)).size > 20_000, file);

@@ -24,3 +24,8 @@ or the Pexels License (pexels.com/license). Resized, and some cropped.
 - `candle.jpg`: Unsplash, https://images.unsplash.com/photo-1602874801007-bd458bb1b8b6
 - `seedling.jpg`: Pexels, https://www.pexels.com/photo/1002703/
 - `castle.jpg`: Unsplash, https://images.unsplash.com/photo-1518709268805-4e9042af9f23
+- `red-rose.jpg`: Unsplash, https://images.unsplash.com/photo-1496062031456-07b8f162a322
+- `fountain-pen.jpg`: Unsplash, https://images.unsplash.com/photo-1455390582262-044cdead277a
+- `acorns.jpg`: Pexels, https://www.pexels.com/photo/207219/
+- `glass-vase.jpg`: Pexels, https://www.pexels.com/photo/220987/
+- `magnifying-glass.jpg`: Pexels, https://www.pexels.com/photo/268460/
