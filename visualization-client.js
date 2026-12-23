@@ -264,15 +264,32 @@ var VIS_REALLIFE = [
   { shape:'photo', src:'assets/visualization/brass-keys.jpg', label:'Brass Keys'       },
   { shape:'photo', src:'assets/visualization/yellow-lamp.jpg',label:'Yellow Lamp'       },
   { shape:'photo', src:'assets/visualization/houseplant.jpg', label:'Potted Houseplant'},
-  { shape:'photo', src:'https://commons.wikimedia.org/wiki/Special:FilePath/Candle_flame.JPG?width=600',                label:'Candle'          },
+  { shape:'photo', src:'assets/visualization/apple.jpg', label:'Apple' },
+  { shape:'photo', src:'assets/visualization/cactus.jpg', label:'Cactus' },
+  { shape:'photo', src:'assets/visualization/succulent.jpg', label:'Succulent' },
+  { shape:'photo', src:'assets/visualization/sunflower.jpg', label:'Sunflower' },
+  { shape:'photo', src:'assets/visualization/headphones.jpg', label:'Headphones' },
+  { shape:'photo', src:'assets/visualization/desk-lamp.jpg', label:'Grey Desk Lamp' },
+  { shape:'photo', src:'assets/visualization/hanging-lamp.jpg', label:'Hanging Lamp' },
+  { shape:'photo', src:'assets/visualization/pocket-watch.jpg', label:'Pocket Watch' },
+  { shape:'photo', src:'assets/visualization/pink-rose.jpg', label:'Pink Rose' },
+  { shape:'photo', src:'assets/visualization/coffee-cup.jpg', label:'Coffee Cup' },
+  { shape:'photo', src:'assets/visualization/open-book.jpg', label:'Open Book' },
+  { shape:'photo', src:'assets/visualization/oranges.jpg', label:'Oranges' },
+  { shape:'photo', src:'assets/visualization/mango.jpg', label:'Mango' },
+  { shape:'photo', src:'assets/visualization/cherries.jpg', label:'Cherries' },
+  { shape:'photo', src:'assets/visualization/teapot.jpg', label:'Teapot' },
+  { shape:'photo', src:'assets/visualization/bananas.jpg', label:'Bananas' },
+  { shape:'photo', src:'assets/visualization/bowl-of-eggs.jpg', label:'Bowl of Eggs' },
+  { shape:'photo', src:'assets/visualization/watermelon.jpg', label:'Watermelon' },
+  { shape:'photo', src:'assets/visualization/candle.jpg', label:'Candle' },
+  { shape:'photo', src:'assets/visualization/seedling.jpg', label:'Seedling' },
+  { shape:'photo', src:'assets/visualization/castle.jpg', label:'Castle' },
   { shape:'photo', src:'https://commons.wikimedia.org/wiki/Special:FilePath/Red_rose.jpg?width=600',                    label:'Red Rose'        },
-  { shape:'photo', src:'https://commons.wikimedia.org/wiki/Special:FilePath/Red_Delicious_Apple_2021.jpg?width=600',                                       label:'Apple'           },
   { shape:'photo', src:'https://commons.wikimedia.org/wiki/Special:FilePath/Fork_(all_alone).jpg?width=600',                                               label:'Fork'            },
   { shape:'photo', src:'https://commons.wikimedia.org/wiki/Special:FilePath/Marlboro_red_pack_front_NZ.jpg?width=600',                                     label:'Cigarette Pack'  },
-  { shape:'photo', src:'https://commons.wikimedia.org/wiki/Special:FilePath/A_small_cup_of_coffee.JPG?width=600',       label:'Coffee Cup'      },
   { shape:'photo', src:'https://commons.wikimedia.org/wiki/Special:FilePath/Matchbox.jpg?width=600',                    label:'Matchbox'        },
   { shape:'photo', src:'https://commons.wikimedia.org/wiki/Special:FilePath/Sharp_pencil_25.jpg?width=600',             label:'Pencil'          },
-  { shape:'photo', src:'https://commons.wikimedia.org/wiki/Special:FilePath/Orange-Whole-%26-Split.jpg?width=600',      label:'Orange'          },
   { shape:'photo', src:'https://commons.wikimedia.org/wiki/Special:FilePath/SpoonOnTable.jpg?width=600',               label:'Spoon'           },
   { shape:'photo', src:'notepad.jpg',       label:'Notepad'         },
   { shape:'photo', src:'ghost_sticker.jpg', label:'Ghost Sticker'   },
@@ -983,7 +1000,9 @@ function renderVisObject(obj, size) {
       + '</div>';
   }
   if (obj.shape === 'photo') {
-    return '<div style="width:'+size+'px;height:'+size+'px;display:flex;align-items:center;justify-content:center;">'
+    // Enlarges on tap while studying. Not during a rep, when a tap is a halt.
+    var zoom = size >= 170 && !visRepActive;
+    return '<div'+(zoom ? ' class="vis-zoomable" role="button" tabindex="0" aria-label="Enlarge photo"' : '')+' style="width:'+size+'px;height:'+size+'px;display:flex;align-items:center;justify-content:center;">'
       + '<img src="'+obj.src+'" alt="'+obj.label+'" style="max-width:'+size+'px;max-height:'+size+'px;object-fit:contain;border-radius:8px;display:block;">'
       + '</div>';
   }
@@ -1098,13 +1117,44 @@ function renderVisObject(obj, size) {
   }
 }
 
+// The photo on its own, as large as the screen allows. Tap anywhere to close.
+function openVisPhoto(img) {
+  var overlay = document.createElement('div');
+  overlay.className = 'vis-photo-full';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-label', img.alt || 'Photo');
+  var big = document.createElement('img');
+  big.src = img.src;
+  big.alt = img.alt;
+  overlay.appendChild(big);
+  function close(e) {
+    if (e.type === 'keydown' && e.key !== 'Escape') return;
+    document.removeEventListener('keydown', close);
+    overlay.classList.remove('show');
+    setTimeout(function() { overlay.remove(); }, 200);
+  }
+  overlay.addEventListener('click', close);
+  document.addEventListener('keydown', close);
+  document.body.appendChild(overlay);
+  requestAnimationFrame(function() { overlay.classList.add('show'); });
+}
+
+['click', 'keydown'].forEach(function(type) {
+  document.addEventListener(type, function(e) {
+    if (type === 'keydown' && e.key !== 'Enter') return;
+    var photo = e.target.closest && e.target.closest('.vis-zoomable');
+    if (photo) openVisPhoto(photo.querySelector('img'));
+  });
+});
+
 function setupVisPreview() {
   currentVisCategory = normalizeVisCategory(currentVisCategory);
   currentVisObject = pickVisObject();
   var wrap = document.getElementById('visPreviewWrap');
   if (wrap) wrap.innerHTML = renderVisObject(currentVisObject, 230);
   var name = document.getElementById('visPreviewName');
-  if (name) name.textContent = currentVisObject ? currentVisObject.label : '';
+  if (name) name.textContent = currentVisObject
+    ? currentVisObject.label + (currentVisObject.shape === 'photo' ? ' · tap to enlarge' : '') : '';
 }
 
 // Visualization records follow the same standard as Senses: only a rep with
