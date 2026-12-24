@@ -21,6 +21,25 @@ test('Multi-Sense scene types follow Step III: sounding objects, places, animals
   }));
 });
 
+test('every clip file exists, is listed with its source, and is credited when its license requires it', () => {
+  const ctx = { visRepActive:false, document:{ querySelectorAll:() => [] } };
+  vm.runInNewContext(slice('var visMultiSense = false;', 'var VIS_IMAGE_TYPE_DEFS = ['), ctx);
+  vm.runInNewContext(slice('function renderVisObject(obj, size) {', "  if (obj.shape === 'photo') {") + '  return "";\n}', ctx);
+  const sources = fs.readFileSync(path.join(root, 'assets/multisense/SOURCES.md'), 'utf8').split('\n');
+  const clips = Object.values(ctx.MS_VIDEO_CLIPS).flat().filter(clip => clip.src);
+  assert.ok(clips.length);
+  clips.forEach(clip => {
+    assert.ok(fs.existsSync(path.join(root, clip.src)), clip.src);
+    const line = sources.find(l => l.startsWith('- `' + path.basename(clip.src) + '`'));
+    assert.ok(line, clip.src + ' has no source');
+    if (!/CC BY/.test(line)) return;
+    const html = ctx.renderVisObject(clip, 230);
+    [clip.credit.by, clip.credit.page, clip.credit.license, clip.credit.licenseUrl].forEach(part => {
+      assert.ok(part && line.includes(part) && html.includes(part), clip.src + ' credit: ' + part);
+    });
+  });
+});
+
 test('Multi-Sense and Visualization keep separate records', () => {
   const history = [
     { type:'visualization', eyesMode:'closed', cleanSeconds:90 },

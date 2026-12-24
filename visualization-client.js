@@ -313,9 +313,9 @@ function setVisMode(multi) {
 // scene types follow Bardon's Step III order: objects that make a sound,
 // places, living creatures, people.
 //
-// Clips are added later: a clip whose src is empty shows a "coming soon"
-// card in its place, so the exercise works end to end before any video
-// exists. To add one, put the file in assets/multisense/ and set its src.
+// A clip whose src is empty shows a "coming soon" card in its place. To add
+// one, put the file in assets/multisense/, set its src, list it in that
+// folder's SOURCES.md, and give it a credit if its license asks for one.
 var visMultiSense = false; // true while the Visualization engine runs Multi-Sense
 
 var MS_VIDEO_TYPE_DEFS = [
@@ -332,30 +332,45 @@ var MS_VIDEO_TYPE_DEFS = [
 // src: '' until the clip is supplied (see above).
 var MS_VIDEO_CLIPS = {
   ms_objects: [
-    { shape:'video', id:'pendulum_clock', label:'Pendulum clock ticking', src:'' },
-    { shape:'video', id:'gong', label:'A gong being struck', src:'' },
-    { shape:'video', id:'brook', label:'A murmuring brook', src:'' },
+    { shape:'video', id:'tower_clock', label:'An old tower clock ticking', src:'assets/multisense/tower-clock.mp4',
+      credit:{ by:'Dimitǎr Boevski', page:'https://commons.wikimedia.org/wiki/File:Clockwork_of_the_Botevgrad_Clock_Tower.webm', license:'CC BY-SA 4.0', licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/' } },
+    { shape:'video', id:'gong', label:'A gong and drum being struck', src:'assets/multisense/gong.mp4',
+      credit:{ by:'Dragfyre', page:'https://commons.wikimedia.org/wiki/File:Gong_and_Drum.ogv', license:'CC BY-SA 3.0', licenseUrl:'https://creativecommons.org/licenses/by-sa/3.0/' } },
+    { shape:'video', id:'brook', label:'A murmuring brook', src:'assets/multisense/brook.mp4',
+      credit:{ by:'Lukas Beck', page:'https://commons.wikimedia.org/wiki/File:Naturschutzgebiet_Kleiner_Wagenberg_lub_2025-04-14_mov01_Strenge.webm', license:'CC BY 4.0', licenseUrl:'https://creativecommons.org/licenses/by/4.0/' } },
     { shape:'video', id:'wheat_field', label:'Wheat swaying in the wind', src:'' },
-    { shape:'video', id:'iron_bell', label:'An iron bell ringing', src:'' },
-    { shape:'video', id:'fireplace', label:'A crackling fireplace', src:'' },
-    { shape:'video', id:'rain_window', label:'Rain on a window', src:'' },
-    { shape:'video', id:'singing_bowl', label:'A singing bowl', src:'' }
+    { shape:'video', id:'church_bell', label:'A church bell ringing', src:'assets/multisense/church-bell.mp4',
+      credit:{ by:'Draceane', page:'https://commons.wikimedia.org/wiki/File:Dobr%C5%A1,_zvon,_20210529_190521.webm', license:'CC BY-SA 4.0', licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/' } },
+    { shape:'video', id:'fireplace', label:'A crackling fireplace', src:'assets/multisense/fireplace.mp4' },
+    { shape:'video', id:'rain_window', label:'Rain on a window', src:'assets/multisense/rain-window.mp4',
+      credit:{ by:'Frank Vincentz', page:'https://commons.wikimedia.org/wiki/File:Radevormwald_-_Raindrops_on_a_window_08_(1)_ies.webm', license:'CC BY-SA 3.0', licenseUrl:'https://creativecommons.org/licenses/by-sa/3.0/' } },
+    { shape:'video', id:'singing_bowl', label:'A singing bowl', src:'assets/multisense/singing-bowl.mp4' }
   ],
   ms_places: [
-    { shape:'video', id:'forest_birds', label:'A forest full of birdsong', src:'' },
-    { shape:'video', id:'garden_bees', label:'A garden humming with bees', src:'' },
-    { shape:'video', id:'village_square', label:'A village square', src:'' },
+    { shape:'video', id:'forest_birds', label:'A forest full of birdsong', src:'assets/multisense/forest-birds.mp4',
+      credit:{ by:'Im Fokus', page:'https://commons.wikimedia.org/wiki/File:Wuppertal,_Hohlweg_n%C3%B6rdl._Hohenhagen,_bergan,_der_Klang_der_Natur.webm', license:'CC BY-SA 4.0', licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/' } },
+    { shape:'video', id:'garden_bees', label:'Bees humming on garden flowers', src:'assets/multisense/garden-bees.mp4',
+      credit:{ by:'idioterna', page:'https://commons.wikimedia.org/wiki/File:Jesenske_%C4%8Debele_-_Autumn_Bees.webm', license:'CC BY 3.0', licenseUrl:'https://creativecommons.org/licenses/by/3.0/' } },
+    { shape:'video', id:'town_fountain', label:'A fountain in a town square', src:'assets/multisense/town-fountain.mp4',
+      credit:{ by:'NaIzletuSi ™', page:'https://commons.wikimedia.org/wiki/File:2022-09-02_LJUBLJANA_Novi_trg_VODNJAK.webm', license:'CC BY 3.0', licenseUrl:'https://creativecommons.org/licenses/by/3.0/' } },
     { shape:'video', id:'meadow_wind', label:'A meadow in the wind', src:'' },
-    { shape:'video', id:'seashore', label:'Waves on a shore', src:'' },
-    { shape:'video', id:'city_street', label:'A busy city street', src:'' }
+    { shape:'video', id:'seashore', label:'Waves on a shore', src:'assets/multisense/seashore.mp4' },
+    { shape:'video', id:'city_street', label:'A busy city crossing', src:'assets/multisense/city-crossing.mp4',
+      credit:{ by:'ProtoplasmaKid', page:'https://commons.wikimedia.org/wiki/File:Cruce_peatonal_de_Eje_Central_L%C3%A1zaro_C%C3%A1rdenas_y_Avenida_Madero,_Ciudad_de_M%C3%A9xico.webm', license:'CC BY-SA 4.0', licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/' } }
   ],
   ms_animals: [
-    { shape:'video', id:'cat_cleaning', label:'A cat cleaning herself', src:'' },
-    { shape:'video', id:'cat_milk', label:'A cat drinking milk', src:'' },
-    { shape:'video', id:'dog_running', label:'A dog barking and running', src:'' },
-    { shape:'video', id:'bird_flight', label:'A bird in flight', src:'' },
-    { shape:'video', id:'horse_grazing', label:'A horse grazing', src:'' },
-    { shape:'video', id:'hens', label:'Hens scratching the ground', src:'' }
+    { shape:'video', id:'cat_cleaning', label:'A cat cleaning herself and purring', src:'assets/multisense/cat-cleaning.mp4',
+      credit:{ by:'Brion VIBBER', page:'https://commons.wikimedia.org/wiki/File:Orange_tabby_cat_grooming_and_purring_close-up.webm', license:'CC BY-SA 3.0', licenseUrl:'https://creativecommons.org/licenses/by-sa/3.0/' } },
+    { shape:'video', id:'cat_drinking', label:'A cat drinking water', src:'assets/multisense/cat-drinking.mp4',
+      credit:{ by:'Luis García (Zaqarbal)', page:'https://commons.wikimedia.org/wiki/File:Drinking_cat_(Madrid,_Spain)_01.webm', license:'CC BY-SA 3.0 ES', licenseUrl:'https://creativecommons.org/licenses/by-sa/3.0/es/' } },
+    { shape:'video', id:'dog_water', label:'A dog wading in the water', src:'assets/multisense/dog-water.mp4',
+      credit:{ by:'NaIzletuSi ™', page:'https://commons.wikimedia.org/wiki/File:2022-07-14_PANCAN_CARNIVORA_Canis_lupus_familiaris_DOMA%C4%8CI_PES.webm', license:'CC BY 3.0', licenseUrl:'https://creativecommons.org/licenses/by/3.0/' } },
+    { shape:'video', id:'bird_flight', label:'Gulls in flight', src:'assets/multisense/gulls-flying.mp4',
+      credit:{ by:'Subhashish Panigrahi', page:'https://commons.wikimedia.org/wiki/File:Birds_flying_behind_a_ferry.webm', license:'CC BY-SA 3.0', licenseUrl:'https://creativecommons.org/licenses/by-sa/3.0/' } },
+    { shape:'video', id:'horse_grazing', label:'Horses grazing', src:'assets/multisense/horses-grazing.mp4',
+      credit:{ by:'NaIzletuSi ™', page:'https://commons.wikimedia.org/wiki/File:2022-05-21_IZLIV_SO%C4%8CE_PERISSODACTYLA_kamar%C5%A1ki_konji.webm', license:'CC BY 3.0', licenseUrl:'https://creativecommons.org/licenses/by/3.0/' } },
+    { shape:'video', id:'hens', label:'Hens and a rooster pecking the ground', src:'assets/multisense/hens.mp4',
+      credit:{ by:'Thamizhpparithi Maari', page:'https://commons.wikimedia.org/wiki/File:A_Hen_and_rooster.ogv', license:'CC BY-SA 3.0', licenseUrl:'https://creativecommons.org/licenses/by-sa/3.0/' } }
   ],
   ms_people: [
     { shape:'video', id:'person_walking', label:'Someone walking', src:'' },
@@ -988,8 +1003,10 @@ function renderVisObject(obj, size) {
     // on one point) and the clip would be noise, so it shows as a still tile.
     var playable = obj.src && size >= 170 && !visRepActive;
     if (playable) {
-      return '<video class="vis-video" src="' + obj.src + '" playsinline loop controls preload="metadata"'
-        + ' style="width:' + Math.round(size * 1.25) + 'px;max-width:100%;max-height:' + size + 'px;border-radius:10px;display:block;background:#000;"></video>';
+      return '<div style="max-width:100%;"><video class="vis-video" src="' + obj.src + '" playsinline loop controls preload="metadata"'
+        + ' style="width:' + Math.round(size * 1.25) + 'px;max-width:100%;max-height:' + size + 'px;border-radius:10px;display:block;background:#000;"></video>'
+        + (obj.credit ? '<div class="vis-video-credit">Clip: <a href="' + obj.credit.page + '" target="_blank" rel="noopener">' + obj.credit.by + '</a>, '
+          + '<a href="' + obj.credit.licenseUrl + '" target="_blank" rel="noopener">' + obj.credit.license + '</a>, edited</div>' : '') + '</div>';
     }
     var small = size < 60;
     return '<div class="vis-video-tile" style="width:' + (small ? size : Math.round(size * 1.25)) + 'px;max-width:100%;height:' + (small ? size : Math.round(size * 0.75)) + 'px;">'
