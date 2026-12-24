@@ -58,3 +58,17 @@ test('Multi-Sense runs on the Visualization engine and is logged and paid as its
   assert.match(source, /exId: visMultiSense \? 'multisense' : 'visual'/);
   assert.ok(!fs.existsSync(path.join(root, 'multisense-steps-client.js')), 'the replaced Step III design is gone');
 });
+
+test('clips bypass the offline cache, which Safari cannot play video from', () => {
+  const handlers = {};
+  const ctx = { URL, indexedDB:null, caches:{ open:() => new Promise(() => {}) }, fetch() {}, clients:{},
+    self:{ location:{ origin:'https://app.test' }, addEventListener:(type, fn) => { handlers[type] = fn; } } };
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), ctx);
+  const answered = file => {
+    let took = false;
+    handlers.fetch({ request:{ method:'GET', url:'https://app.test/' + file }, respondWith() { took = true; } });
+    return took;
+  };
+  assert.equal(answered('assets/multisense/gong.mp4'), false);
+  assert.equal(answered('visualization-client.js'), true);
+});

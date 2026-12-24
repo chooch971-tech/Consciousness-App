@@ -1,7 +1,7 @@
 // Service Worker for Presence app
 // Handles background push notifications + shell caching
 // Cache version — bump this string when you need to force-evict all clients
-const CACHE = 'presence-shell-v530';
+const CACHE = 'presence-shell-v531';
 
 const APP_URL = self.registration
   ? self.registration.scope + 'presence.html'
@@ -141,6 +141,10 @@ self.addEventListener('fetch', event => {
 
   // Skip API calls
   if (url.pathname.startsWith('/api/')) return;
+
+  // Video goes straight to the network. Safari asks for it in byte ranges and
+  // refuses to play when a cache answers with the whole file.
+  if (url.pathname.endsWith('.mp4')) return;
 
   const isShell = url.pathname.endsWith('presence.html');
 
