@@ -306,7 +306,7 @@ function renderOmniaEngine() {
 function playAkashaPop() {
   if (typeof appSoundEnabled === 'function' && !appSoundEnabled()) return;
   try {
-    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var ctx = presenceAudioCtx();
     var t = ctx.currentTime + 0.01;
     // quick pitch-up "pop": rising blip with a fast decay
     var osc = ctx.createOscillator(); osc.type = 'triangle';
@@ -318,7 +318,6 @@ function playAkashaPop() {
     gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.16);
     osc.connect(gain); gain.connect(ctx.destination);
     osc.start(t); osc.stop(t + 0.18);
-    setTimeout(function() { try { ctx.close(); } catch(e) {} }, 400);
   } catch(e) {}
 }
 
@@ -327,7 +326,7 @@ function playAkashaPop() {
 function playCollectEmpty() {
   if (typeof appSoundEnabled === 'function' && !appSoundEnabled()) return;
   try {
-    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var ctx = presenceAudioCtx();
     var t = ctx.currentTime + 0.01;
     var osc = ctx.createOscillator(); osc.type = 'sine';
     osc.frequency.setValueAtTime(230, t);
@@ -339,7 +338,6 @@ function playCollectEmpty() {
     gain.gain.exponentialRampToValueAtTime(0.0006, t + 0.16);
     osc.connect(lp); lp.connect(gain); gain.connect(ctx.destination);
     osc.start(t); osc.stop(t + 0.18);
-    setTimeout(function() { try { ctx.close(); } catch(e) {} }, 400);
   } catch(e) {}
 }
 
@@ -348,7 +346,7 @@ function playCollectEmpty() {
 function playUpgradeHammer() {
   if (typeof appSoundEnabled === 'function' && !appSoundEnabled()) return;
   try {
-    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var ctx = presenceAudioCtx();
     function knock(t, vol) {
       // pitched thud (the wood body resonating)
       var osc = ctx.createOscillator(); osc.type = 'triangle';
@@ -373,7 +371,6 @@ function playUpgradeHammer() {
     var t0 = ctx.currentTime + 0.01;
     knock(t0, 0.17);
     knock(t0 + 0.12, 0.12);
-    setTimeout(function() { try { ctx.close(); } catch(e) {} }, 500);
   } catch(e) {}
 }
 
@@ -622,21 +619,15 @@ function omniaPumpProductionWhileBuilding(idx) {
   return omniaPumpBuildingId(OMNIA_GEN_META[idx]) ? 0 : 1;
 }
 
-// The Quickening upgrade shortens construction, up to 60% faster at its cap.
-// (Attunement no longer touches build time — it's cost-only again.)
+// Quickening shortens construction: 45% at the top of the first tier, 60% at
+// the top of the last. It is spread over the tier's own levels. Spread over
+// twenty, a tier that ends at level 5 or 10 only ever gave 9% or 24%.
+function omniaQuickeningMult(quickId, rawLevel) {
+  return 1 - omniaTierProgress(quickId, rawLevel) * (0.45 + omniaTierForUpgrade(quickId) * 0.05);
+}
 function omniaBuildSpeedMult(upgId) {
   var pump = _pumpOfUpgrade(upgId);
-  var quickId = pump ? pump.quick : 'quickening';
-  var q = (omniaState.upgrades && omniaState.upgrades[quickId]) || 1;
-  // Band-read and spread across the band, same as Attunement's discount and for
-  // the same reason: on the lifetime level at 6% a step this floored at level
-  // 11 and never moved again — not even for a tier — so every Quickening level
-  // past the eleventh was bought for nothing. The tier now deepens where the
-  // band ends, reaching the documented 60%-faster cap at the foot of Tier III.
-  var band = omniaUpgradeDisplayLevel(quickId, q);
-  var tier = omniaTierForUpgrade(quickId);
-  var depth = 0.45 + tier * 0.05;
-  return 1 - ((band - 1) / (OMNIA_MASTERY_SPAN - 1)) * depth;
+  return omniaQuickeningMult(pump ? pump.quick : 'quickening');
 }
 
 function omniaUpgradeMasteryName(id) {
@@ -1223,10 +1214,10 @@ function renderGenSheet(gid) {
     // sit together. Hidden at max (no next level) and while building (the button
     // already counts the live remaining time down).
     var timeLabel = (atMax || atBandTop || building || pumpBusyId) ? '' : omniaBuildSpanLabel(omniaBuildDurationMs(lvl + 1, id));
-    // Two tracks have an effect that is a number the player can be shown
+    // Every track has an effect that is a number the player can be shown
     // before paying: the Akashic Current moves the hourly rate, Deep Vessel
-    // moves reservoir capacity. Attunement and Quickening state their effect
-    // as a percentage in the sub-line, so they get no preview. Skipped
+    // moves reservoir capacity. Attunement and Quickening show the percentage
+    // they take off, without which a level seemed to do nothing. Skipped
     // entirely whenever there's no plain next-level buy to preview.
     var ratePreview = '';
     if (!atMax && !atBandTop && !building && !pumpBusyId) {
@@ -1245,6 +1236,12 @@ function renderGenSheet(gid) {
           ratePreview = '<div class="omnia-upgrade-preview">' + vp.before.toLocaleString()
             + ' → ' + vp.after.toLocaleString() + ' capacity</div>';
         }
+      } else {
+        var off = function(mult) { return Math.round((1 - mult) * 100); };
+        var quick = id === meta.quick;
+        var mult = quick ? omniaQuickeningMult : function(track, level) { return omniaAttunementDiscountMult(level, track); };
+        ratePreview = '<div class="omnia-upgrade-preview">' + off(mult(id, lvl)) + '% → ' + off(mult(id, lvl + 1))
+          + (quick ? '% shorter builds' : '% cheaper') + '</div>';
       }
     }
     var right = '<div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0;">' + btn

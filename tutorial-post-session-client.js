@@ -1,6 +1,6 @@
 function playTutorialCelebrationSound() {
   try {
-    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var ctx = presenceAudioCtx();
     /* Bright ascending arpeggio with a held final note */
     var notes = [523.25, 659.25, 783.99, 1046.50];
     notes.forEach(function(freq, i) {

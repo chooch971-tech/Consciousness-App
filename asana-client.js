@@ -100,7 +100,7 @@ function fmtAsanaTime(sec) {
 
 function playAsanaAlarm() {
   try {
-    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var ctx = presenceAudioCtx();
     // Three gentle singing-bowl tones
     [[528, 0], [660, 1.6], [528, 3.2]].forEach(function(pair) {
       var freq = pair[0], delay = pair[1];

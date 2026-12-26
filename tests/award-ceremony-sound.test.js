@@ -36,11 +36,11 @@ function playBody(body, soundEnabled) {
     createGain() { return { gain: param([]), connect() {} }; }
   };
   const sandbox = {
-    window: { AudioContext: function () { return ctx; } },
+    // The shared context, which resumes itself when it is handed out.
+    presenceAudioCtx: () => { ctx.resume(); return ctx; },
     appSoundEnabled: () => soundEnabled !== false,
     console
   };
-  sandbox.AudioContext = sandbox.window.AudioContext;
   vm.createContext(sandbox);
   const start = rewardsSource.indexOf('var BLA_SOUND_ROOT');
   const end = rewardsSource.indexOf('function showBodyLevelAward');
@@ -83,7 +83,7 @@ test('both ceremonies resume a suspended context', () => {
   assert.equal(playBody('physical').ctx.resumed, true, 'body sound must resume');
   const achBlock = achSource.slice(achSource.indexOf('function _achRevealSound'),
                                    achSource.indexOf('function achSeed'));
-  assert.match(achBlock, /state === 'suspended'/, 'achievement sound must resume too');
+  assert.match(achBlock, /presenceAudioCtx\(\)/, 'achievement sound must resume too');
 });
 
 test('the overlay actually plays it', () => {

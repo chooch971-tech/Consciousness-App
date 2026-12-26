@@ -7,7 +7,6 @@ var poreBreathTotal = 7;
 var poreBreathCurrent = 0;
 var poreBreathPhase = null;
 var poreBreathPhaseTimer = null;
-var poreBreathAudioCtx = null;
 var PHASES_PORE = ['inhale', 'hold_in', 'exhale', 'hold_out'];
 var PHASE_DUR_PORE = 4000;
 var poreBreathStartTime = null;
@@ -46,17 +45,9 @@ document.getElementById('poreBreathSlider').addEventListener('input', function()
   document.getElementById('poreBreathCountDisplay').textContent = poreBreathTotal;
 });
 
-function getPoreAudioCtx() {
-  if (!poreBreathAudioCtx || poreBreathAudioCtx.state === 'closed') {
-    poreBreathAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  }
-  if (poreBreathAudioCtx.state === 'suspended') poreBreathAudioCtx.resume();
-  return poreBreathAudioCtx;
-}
-
 function playPoreSound(type) {
   try {
-    var ctx = getPoreAudioCtx();
+    var ctx = presenceAudioCtx();
     var osc = ctx.createOscillator();
     var gain = ctx.createGain();
     var filter = ctx.createBiquadFilter();

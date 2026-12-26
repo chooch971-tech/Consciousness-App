@@ -1786,8 +1786,7 @@ function changeSessionInterval(deltaSec) {
 function playReminderBell() {
   if (typeof appSoundEnabled === 'function' && !appSoundEnabled()) return;
   try {
-    // Independent AudioContext so the bell never interrupts Concentration audio
-    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var ctx = presenceAudioCtx();
     var when = ctx.currentTime + 0.05;
     [[528, 0.28, 2.8], [1056, 0.14, 2.2], [1584, 0.08, 1.6]].forEach(function(f) {
       var osc = ctx.createOscillator(); osc.type = 'sine'; osc.frequency.value = f[0];
@@ -1797,7 +1796,6 @@ function playReminderBell() {
       osc.connect(gain); gain.connect(ctx.destination);
       osc.start(when); osc.stop(when + f[2]);
     });
-    setTimeout(function() { try { ctx.close(); } catch(e) {} }, 3500);
   } catch(e) {}
 }
 

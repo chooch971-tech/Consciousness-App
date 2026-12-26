@@ -137,16 +137,8 @@ var _tcCompletedFlag = false;  // whether session was completed (vs ended early)
 // ── TC Alarm (Web Audio bell) ────────────────────────────
 // AudioContext is pre-created and unlocked on the first user tap so the
 // alarm works on iOS / Android even though it fires outside a gesture.
-var _tcAudioCtx = null;
-
 function _getTCAudioCtx() {
-  if (!_tcAudioCtx) {
-    try { _tcAudioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
-  }
-  if (_tcAudioCtx && _tcAudioCtx.state === 'suspended') {
-    _tcAudioCtx.resume().catch(function(){});
-  }
-  return _tcAudioCtx;
+  try { return presenceAudioCtx(); } catch(e) { return null; }
 }
 
 // Call this on every user-gesture during a TC session so the context is warm

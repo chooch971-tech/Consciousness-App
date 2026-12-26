@@ -106,7 +106,7 @@ function completionFlowSessionDone(after) {
 
 function playSessionCompleteSound() {
   try {
-    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var ctx = presenceAudioCtx();
     // Ascending major arpeggio — C5, E5, G5, C6
     var notes = [523.25, 659.25, 783.99, 1046.50];
     notes.forEach(function(freq, i) {

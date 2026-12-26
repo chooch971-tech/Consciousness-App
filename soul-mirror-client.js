@@ -573,9 +573,7 @@ function soulRestoreTrait(kind,i){
 // A clear, unmissable completion sound: three rising bell strikes.
 function playAutosugComplete(){
   try{
-    var Ctx=window.AudioContext||window.webkitAudioContext;
-    if(!Ctx)return;
-    var ctx=new Ctx();
+    var ctx=presenceAudioCtx();
     var t0=ctx.currentTime+0.05;
     [0,0.25,0.5].forEach(function(off,k){
       [660,990,1485].forEach(function(f,i){
@@ -588,7 +586,6 @@ function playAutosugComplete(){
         o.start(t0+off);o.stop(t0+off+2.5);
       });
     });
-    setTimeout(function(){try{ctx.close();}catch(e){}},3600);
   }catch(e){}
 }
 

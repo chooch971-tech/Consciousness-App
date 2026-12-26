@@ -56,10 +56,7 @@ var audRepActive = false;
 var audWaveHandle = null;
 
 function getAudCtx() {
-  if (!audCtx || audCtx.state === 'closed') {
-    audCtx = new (window.AudioContext || window.webkitAudioContext)();
-  }
-  if (audCtx.state === 'suspended') audCtx.resume();
+  audCtx = presenceAudioCtx();
   return audCtx;
 }
 

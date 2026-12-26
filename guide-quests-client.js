@@ -285,7 +285,7 @@ function pathQuestChestSVG(unlocked) {
 function playGiftOpenSound() {
   if (typeof appSoundEnabled === 'function' && !appSoundEnabled()) return;
   try {
-    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var ctx = presenceAudioCtx();
     var t = ctx.currentTime + 0.01;
     var notes = [660, 880, 1320]; // rising major-ish arpeggio
     notes.forEach(function(freq, i) {
@@ -309,7 +309,6 @@ function playGiftOpenSound() {
     sGain.gain.exponentialRampToValueAtTime(0.0004, shimmerStart + 0.42);
     shimmer.connect(sGain); sGain.connect(ctx.destination);
     shimmer.start(shimmerStart); shimmer.stop(shimmerStart + 0.44);
-    setTimeout(function() { try { ctx.close(); } catch(e) {} }, 700);
   } catch(e) {}
 }
 

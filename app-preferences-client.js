@@ -77,30 +77,42 @@ window.setAppSoundEnabled = function(enabled) {
   try { localStorage.setItem('presence_sound_enabled', enabled ? '1' : '0'); } catch (e) {}
 };
 
-(function unlockAudioOnFirstInteraction() {
-  var unlocked = false;
-  function unlock() {
-    if (unlocked) return;
-    unlocked = true;
-    window._appAudioUnlocked = true;
+// The one AudioContext every short sound plays through. Each sound used to open
+// its own, and several never closed it; iPhones allow only a few, so after an
+// exercise or two the app went silent until it was restarted.
+window.presenceAudioCtx = function() {
+  var Ctor = window.AudioContext || window.webkitAudioContext;
+  if (!window._appAudioCtx || window._appAudioCtx.state === 'closed') window._appAudioCtx = new Ctor();
+  var ctx = window._appAudioCtx;
+  // 'suspended', or on iOS 'interrupted' after a lock, a call or another app.
+  if (ctx.state !== 'running') { var p = ctx.resume(); if (p && p.catch) p.catch(function() {}); }
+  return ctx;
+};
+
+// iOS only lets sound start or restart from a touch, so every touch checks.
+(function keepAudioAwake() {
+  var lastClock = -1, lastAt = 0;
+  function wake() {
+    if (!window.AudioContext && !window.webkitAudioContext) return;
     try {
-      var AudioContextCtor = window.AudioContext || window.webkitAudioContext;
-      if (AudioContextCtor) {
-        var context = window._appAudioCtx || (window._appAudioCtx = new AudioContextCtor());
-        if (context.state === 'suspended') context.resume().catch(function() {});
-        // A silent in-gesture sample satisfies iOS's audio activation rule.
-        var source = context.createBufferSource();
-        source.buffer = context.createBuffer(1, 1, 22050);
-        source.connect(context.destination);
-        source.start(0);
+      var ctx = window._appAudioCtx, now = Date.now();
+      // Sometimes iOS says 'running' while the clock stands still. Only a new
+      // context recovers from that.
+      if (ctx && ctx.state === 'running' && now - lastAt > 500) {
+        if (ctx.currentTime === lastClock) { ctx.close(); window._appAudioCtx = null; }
+        lastClock = ctx.currentTime; lastAt = now;
       }
+      if (window._appAudioCtx && window._appAudioCtx.state === 'running') return;
+      ctx = window.presenceAudioCtx();
+      // A silent in-gesture sample satisfies iOS's audio activation rule.
+      var source = ctx.createBufferSource();
+      source.buffer = ctx.createBuffer(1, 1, 22050);
+      source.connect(ctx.destination);
+      source.start(0);
     } catch (e) {}
-    ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function(eventName) {
-      document.removeEventListener(eventName, unlock, true);
-    });
   }
   ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function(eventName) {
-    document.addEventListener(eventName, unlock, true);
+    document.addEventListener(eventName, wake, true);
   });
 })();
 

@@ -36,6 +36,10 @@ var OMNIA_MASTERY_CAP = 3;
 // span twenty levels, and raw levels still step by OMNIA_MASTERY_SPAN per tier,
 // so a level is worth the same as before and existing saves need no migration.
 var OMNIA_TIER_TOPS = [5, 10, 15, 20];
+// How far a branch is through its own tier, 0 at level 1 and 1 at the top.
+function omniaTierProgress(upgId, rawLevel) {
+  return Math.min(1, (omniaUpgradeDisplayLevel(upgId, rawLevel) - 1) / (omniaTierTop(omniaTierForUpgrade(upgId)) - 1));
+}
 function omniaTierTop(tier) { return OMNIA_TIER_TOPS[Math.max(0, Math.min(OMNIA_MASTERY_CAP, tier || 0))]; }
 var OMNIA_UPGRADE_FINAL_LEVEL = 80;
 

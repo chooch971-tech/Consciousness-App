@@ -125,7 +125,7 @@ function showStreakCelebration(completionDone) {
 function playStreakBurstSound() {
   if (typeof appSoundEnabled === 'function' && !appSoundEnabled()) return;
   try {
-    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var ctx = presenceAudioCtx();
     var t0 = ctx.currentTime;
     // 1) Sub-bass impact at t=0 — the "burst" thud
     var sub = ctx.createOscillator(), subG = ctx.createGain();

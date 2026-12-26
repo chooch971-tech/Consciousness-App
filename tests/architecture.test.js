@@ -252,7 +252,7 @@ test('shared app preferences load through their own late runtime boundary', () =
   assert.doesNotMatch(presence, /window\.appSoundEnabled\s*=/);
   assert.match(appPreferencesClient, /function\s+getOmniaCandor\s*\(/);
   assert.match(appPreferencesClient, /window\.appSoundEnabled\s*=/);
-  assert.match(appPreferencesClient, /unlockAudioOnFirstInteraction/);
+  assert.match(appPreferencesClient, /window\.presenceAudioCtx\s*=/);
   assert.match(serviceWorker, /['"]app-preferences-client\.js['"]/);
   assert.doesNotThrow(() => new Function(appPreferencesClient));
 });

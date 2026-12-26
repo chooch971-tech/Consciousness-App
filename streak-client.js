@@ -759,7 +759,7 @@ function showStreakFrozenPrompt() {
 function playStreakFrostSound() {
   if (typeof appSoundEnabled === 'function' && !appSoundEnabled()) return;
   try {
-    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var ctx = presenceAudioCtx();
     var t0 = ctx.currentTime;
     // Frost settling — a short filtered noise wash, falling instead of rising.
     var noise = ctx.createBufferSource();

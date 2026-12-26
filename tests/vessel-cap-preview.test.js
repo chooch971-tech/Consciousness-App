@@ -93,10 +93,9 @@ test('the sheet prints the preview for Deep Vessel, not only the current track',
   assert.match(block, /id === meta\.vessel/, 'the vessel track is previewed');
   assert.match(block, /omniaPreviewVesselCapGain/);
   assert.match(block, /capacity<\/div>/, 'and labelled as capacity, not a rate');
-  // Attunement and Quickening state their effect as a percentage in the
-  // sub-line, so a raw before/after there would add nothing.
-  assert.doesNotMatch(block, /meta\.attune|meta\.quick/,
-    'only the two tracks with a numeric effect get a preview');
+  // Attunement and Quickening had none, so a level seemed to do nothing.
+  assert.match(block, /omniaQuickeningMult/);
+  assert.match(block, /omniaAttunementDiscountMult/);
   // A preview must never survive into a state with no next level to buy.
   assert.match(block, /!atMax && !atBandTop && !building && !pumpBusyId/,
     'suppressed at the band top, mid-build, and while another track builds');

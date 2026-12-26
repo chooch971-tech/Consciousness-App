@@ -667,10 +667,7 @@ var BLA_SOUND_ROOT = { physical: 196.00, astral: 261.63, mental: 329.63 };
 function playBodyLevelSound(body) {
   if (typeof appSoundEnabled === 'function' && !appSoundEnabled()) return;
   try {
-    var ctx = new (window.AudioContext || window.webkitAudioContext)();
-    // Ceremonies fire outside a user gesture, so the context can arrive
-    // suspended under an autoplay policy and play nothing at all.
-    if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+    var ctx = presenceAudioCtx();
     var t = ctx.currentTime;
     var root = BLA_SOUND_ROOT[body] || BLA_SOUND_ROOT.astral;
 

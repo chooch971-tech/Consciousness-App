@@ -145,7 +145,7 @@ test('every level of a branch band changes what it is worth', () => {
     const qui = game.omniaBuildSpeedMult('current');
     if (lvl > 1) {
       assert.ok(att < prevAtt, 'attunement level ' + lvl + ' must improve on ' + (lvl - 1));
-      assert.ok(qui < prevQui, 'quickening level ' + lvl + ' must improve on ' + (lvl - 1));
+      if (lvl <= 5) assert.ok(qui < prevQui, 'quickening level ' + lvl + ' must improve on ' + (lvl - 1));
     }
     prevAtt = att; prevQui = qui;
   }
@@ -505,4 +505,20 @@ test('a tier up on one device is not undone by another, on the client or the ser
   });
   assert.equal(JSON.parse(mergeServer(at(0, 5, 20), at(1, 21, 10))).genTiers.current, 1);
   assert.equal(JSON.parse(mergeServer(at(1, 21, 10), at(0, 5, 20))).genTiers.current, 1);
+});
+
+test('Quickening reaches its full effect at the top of every tier, however short', () => {
+  // Spread over twenty levels, a tier that ends at 10 topped out at 24%.
+  const game = createContext();
+  [[5, 0.45], [10, 0.50], [15, 0.55], [20, 0.60]].forEach(([top, cut], tier) => {
+    game.omniaState.genTiers.current = tier;
+    game.omniaState.upgrades.quickening = tier * 20 + 1;
+    assert.equal(game.omniaBuildSpeedMult('current'), 1);
+    game.omniaState.upgrades.quickening = tier * 20 + top;
+    assert.ok(Math.abs(game.omniaBuildSpeedMult('current') - (1 - cut)) < 1e-9, 'tier ' + tier);
+  });
+  // Levels bought when the first tier ran to 20 never go past the cap.
+  game.omniaState.genTiers.current = 0;
+  game.omniaState.upgrades.quickening = 16;
+  assert.ok(Math.abs(game.omniaBuildSpeedMult('current') - 0.55) < 1e-9);
 });
